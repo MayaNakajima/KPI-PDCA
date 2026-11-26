@@ -28,3 +28,6 @@ source-data/
 # Python のキャッシュ
 __pycache__/
 *.pyc
+
+# 利用者のデータ（保存(JSON)が作る。担当者名などを含むためgitに置かない）
+data/kpi_pdca_data.json
