@@ -1,7 +1,7 @@
 {
  "schemaVersion": "0.1",
  "kind": "candidates",
- "generatedAt": "2026-11-25T20:27:50+09:00",
+ "generatedAt": "2026-11-26T19:31:00+09:00",
  "generatedBy": "AI分析（Claude Code。中島さんが実行）",
  "biz": "IS",
  "source": "ai_analysis/input/IS_AI分析用集計表_2026-11-25.xlsx",
@@ -23,7 +23,10 @@
    "verifyKind": "ホワイトペーパーDL数",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "183,174,173",
+   "kanren": "183,174,173",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-A02",
@@ -41,7 +44,10 @@
    "verifyKind": "メールクリック率 (Email CTR)",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "215,213",
+   "kanren": "215,213",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-A03",
@@ -59,7 +65,10 @@
    "verifyKind": "読了率・1セッションあたり滞在時間（GA4）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "212",
+   "kanren": "212",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-A04",
@@ -77,16 +86,16 @@
    "verifyKind": "クリック率 (CTR)・直帰率（4月以降の月と比較）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "121,92,158",
+   "kanren": "121,92,158",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-A05",
    "cls": "A整理",
    "proposedFrom": "月次レポート",
    "kind": "次サイクル",
-   "parentNo": "178",
-   "cycleNo": "2",
-   "kanren": "178",
    "shisakuType": "継続改善型",
    "daibunrui": "ナーチャリング",
    "method": "リードナーチャリング > ステップメール配信",
@@ -99,7 +108,10 @@
    "check": "2027-02-26",
    "verifyKind": "メールクリック率 (Email CTR)",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "178,175",
+   "kanren": "178,175",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-A06",
@@ -117,7 +129,10 @@
    "verifyKind": "クリック数 (Clicks)",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "57,32",
+   "kanren": "57,32",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-B01",
@@ -135,7 +150,10 @@
    "verifyKind": "SQL数 (Sales Qualified Leads)",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "190,175",
+   "kanren": "190,175",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-B02",
@@ -153,7 +171,10 @@
    "verifyKind": "SQL数 (Sales Qualified Leads)",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "190",
+   "kanren": "190",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-B03",
@@ -171,7 +192,10 @@
    "verifyKind": "CTAクリック率",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "105,177,68",
+   "kanren": "105,177,68",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-B04",
@@ -189,7 +213,10 @@
    "verifyKind": "LPの直帰率・エンゲージメント時間・閲覧ページ数／セッション（4月以降の月で比較）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "158,92",
+   "kanren": "158,92",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-B05",
@@ -207,7 +234,10 @@
    "verifyKind": "CPC (Cost per Click)・1セッションあたり費用・端末別の直帰率とエンゲージメント時間（4月以降）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "121,158",
+   "kanren": "121,158",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-B06",
@@ -225,7 +255,10 @@
    "verifyKind": "クリック率 (CTR)",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "97,73",
+   "kanren": "97,73",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-G01",
@@ -243,7 +276,10 @@
    "verifyKind": "GEO出現率（業者推薦型・比較選定型）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "75,96",
+   "kanren": "75,96",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-G02",
@@ -261,7 +297,10 @@
    "verifyKind": "GEO出現率（業者推薦型）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "69",
+   "kanren": "69",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-G03",
@@ -279,7 +318,10 @@
    "verifyKind": "GEO出現率（事例・実績型）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "9,108,109,110",
+   "kanren": "9,108,109,110",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-G04",
@@ -297,7 +339,10 @@
    "verifyKind": "GEO出現率（事例・実績型）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "200,3",
+   "kanren": "200,3",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-G05",
@@ -315,7 +360,10 @@
    "verifyKind": "GEO出現率（課題解決型）",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "96,212,104",
+   "kanren": "96,212,104",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-G06",
@@ -369,7 +417,10 @@
    "verifyKind": "診断の完了率・診断後の資料DL率",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "172",
+   "kanren": "172",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-IS-20261125-C02",
@@ -405,7 +456,18 @@
    "verifyKind": "指定企業からの来訪数・営業の反応",
    "kind": "新規",
    "proposedDate": "2026-11-25",
-   "biz": "IS"
+   "biz": "IS",
+   "parentNo": "92,176",
+   "kanren": "92,176",
+   "cycleNo": "2"
   }
- ]
+ ],
+ "parentLinks": {
+  "appliedAt": "2026-11-26T19:31:00+09:00",
+  "levels": [
+   "強",
+   "中"
+  ],
+  "source": "ai_analysis/parent_links/proposals_IS.json"
+ }
 }

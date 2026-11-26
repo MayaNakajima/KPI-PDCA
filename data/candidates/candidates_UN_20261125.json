@@ -1,7 +1,7 @@
 {
  "schemaVersion": "0.1",
  "kind": "candidates",
- "generatedAt": "2026-11-25T19:49:58+09:00",
+ "generatedAt": "2026-11-26T19:31:00+09:00",
  "generatedBy": "AI分析（Claude Code。中島さんが実行）",
  "biz": "UN",
  "source": "ai_analysis/input/UN_AI分析用集計表_2026-11-25.xlsx（月次レポート2026年10月号UN p.3〜13を含む）",
@@ -23,7 +23,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "191,187",
+   "kanren": "191,187",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-A02",
@@ -59,16 +62,16 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "192,188",
+   "kanren": "192,188",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-A04",
    "cls": "A整理",
    "proposedFrom": "月次レポート",
    "kind": "次サイクル",
-   "parentNo": "175",
-   "cycleNo": "2",
-   "kanren": "175",
    "shisakuType": "継続改善型",
    "daibunrui": "ナーチャリング",
    "method": "リードナーチャリング > ステップメール配信",
@@ -81,7 +84,10 @@
    "verifyKind": "SQL数 (Sales Qualified Leads)",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "175,172,199,200",
+   "kanren": "175,172,199,200",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-A05",
@@ -99,7 +105,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "163",
+   "kanren": "163",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-A06",
@@ -117,7 +126,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "68,69",
+   "kanren": "68,69",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-B01",
@@ -153,7 +165,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "176,48,139",
+   "kanren": "176,48,139",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-B03",
@@ -171,7 +186,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "178,164",
+   "kanren": "178,164",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-B04",
@@ -189,7 +207,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "3,4",
+   "kanren": "3,4",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-B05",
@@ -207,7 +228,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "103,182",
+   "kanren": "103,182",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-B06",
@@ -315,7 +339,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "UN"
+   "biz": "UN",
+   "parentNo": "166",
+   "kanren": "166",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-UN-20261125-G05",
@@ -389,5 +416,13 @@
    "tanto": "",
    "biz": "UN"
   }
- ]
+ ],
+ "parentLinks": {
+  "appliedAt": "2026-11-26T19:31:00+09:00",
+  "levels": [
+   "強",
+   "中"
+  ],
+  "source": "ai_analysis/parent_links/proposals_UN.json"
+ }
 }
