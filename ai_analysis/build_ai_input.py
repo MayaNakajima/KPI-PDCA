@@ -389,7 +389,7 @@ sheet('09_DSP判定の材料', ['年月', 'Displayのセッション', 'DSP流�
       '②の直帰率は、GA4から取得した値を 10_DSPエンゲージメント月次 に載せた（2026-11-25取得。ただし2026年4月に全サイトで計測が変わっているため、3月以前とは比べられない：10c参照）。「次ページ遷移率」（月次レポート記載：約15%）は、閲覧ページ数／セッションで代替する。'
       '閾値の数値は未決（この表の推移を見て決める）。')
 
-ENG_JSON = r'C:\Users\612316\Box\【個人】612316_中島　麻耶\10_data\dsp_dashboard_auto.json'
+ENG_JSON = r'C:\Users\612316\Box\事業推進Div□\DX推進課\生成AI\00_data\dsp_dashboard_auto.json'
 if C['has_dsp'] and os.path.exists(ENG_JSON):
     _d = json.load(open(cp(ENG_JSON, 'dsp_auto.json'), encoding='utf-8'))
     _g = _d['ga4'][C['ga_site']]
