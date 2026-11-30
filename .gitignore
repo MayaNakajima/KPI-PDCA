@@ -31,3 +31,5 @@ __pycache__/
 
 # 利用者のデータ（保存(JSON)が作る。担当者名などを含むためgitに置かない）
 data/kpi_pdca_data.json
+# コラム・事例のURL・KW対応表（ai_analysis/build_content_map.py が作る。施策データから作るのでgitに置かない）
+data/content_map/
