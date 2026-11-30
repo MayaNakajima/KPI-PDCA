@@ -736,43 +736,57 @@ function run_buildEngagementJson(){
 
 // ▼▼▼ ページ別の検索語の追加（2026-11 コラムのメインKWをSearch Consoleで補う用）▼▼▼
 /**
- * 役割：コラムのページごとに「どんな検索語で表示・クリックされたか」を、月ごとに取得して
+ * 役割：コラムのページごとに「どんな検索語で表示・クリックされたか」を取得して、
  *       ドライブに gsc_page_query.json を出力する（既存の run_buildJson とは独立。既存の出力項目は変えない）。
- *   ・Search Console の「ページ × 検索語」を、月ごとに取得する（保存期間は約16か月）
+ *   ・Search Console の「ページ × 検索語」を、サイトごとに次の2つの期間で取得する（月ごとには取らない＝実行時間を短くするため）
+ *       all    ＝ GSCに残っている全期間（CONFIG.gscLookbackDays 日）
+ *       recent ＝ 直近 PAGE_QUERY_CONFIG.recentDays 日
  *   ・ページのURLに PAGE_QUERY_CONFIG.pageContains（既定 /column/）を含むものだけ
- *   ・ページごと・月ごとに、クリック数（同数なら表示回数）の多い上位 topPerPage 件の検索語だけ残す
+ *   ・ページごとに、クリック数（同数なら表示回数）の多い上位 topPerPage 件の検索語だけ残す
  *   ・指名検索（CONFIG.brandRegex）は b:1 の印を付ける（除くのは読む側）
- * 使い方：run_buildPageQueryJson を手動で実行（初回は認証の許可が出る場合あり）。確認だけなら debug_pageQuery。
- * 出力の形：{type:'gsc_page_query', generated, params, sites:{<サイト>:{months:[{ym,start,end,complete,rows:[[ページURL,検索語,クリック数,表示回数,平均順位,指名(0/1)],...]}]}}}
+ *   ・実行時間が maxSeconds を超えそうなら、そこまでの分を保存して止める（途中までの結果は truncated/partial の印が付く）
+ * 使い方：まず debug_pageQuery（数秒で終わる確認用）→ 問題なければ run_buildPageQueryJson（手動で実行）。
+ *        進み具合は「実行ログ」に出る。
+ * 出力の形：{type:'gsc_page_query', generated, params, partial, sites:{<サイト>:{windows:{all:{start,end,truncated,rows:[...]},recent:{...}}}}}
+ *   rows の1行＝[ページURL, 検索語, クリック数, 表示回数, 平均順位, 指名(0/1)]
  */
 var PAGE_QUERY_CONFIG = {
   pageContains: '/column/',          // このURLの一部を含むページだけ取る
-  topPerPage: 20,                    // ページ×月ごとに残す検索語の数
+  topPerPage: 30,                    // ページごとに残す検索語の数
+  recentDays: 90,                    // 「直近」の日数
   fileName: 'gsc_page_query.json',   // ドライブの保存名
-  rowLimit: 25000                    // 1回の取得件数（APIの上限）
+  rowLimit: 5000,                    // 1回の取得件数（小さくして、1回ごとの待ちを短くする）
+  maxPages: 10,                      // 1つの期間で何回まで続きを取るか（rowLimit × maxPages 行まで）
+  maxSeconds: 270                    // 実行時間の上限（Apps Script は6分で強制終了されるため、手前で止める）
 };
 
-/** 1つのサイト・1つの期間の「ページ×検索語」を取得し、ページごとの上位だけにして返す */
-function fetchPageQuery_(siteUrl, start, end){
+function pqLog_(msg){ console.log(msg); Logger.log(msg); }
+
+/** 1つのサイト・1つの期間の「ページ×検索語」を取得（続きがあれば rowLimit ずつ最大 maxPages 回）。戻り値：{rows, truncated} */
+function fetchPageQuery_(siteUrl, start, end, rowLimit, maxPages, deadline){
   var base = 'https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(siteUrl)+'/searchAnalytics/query';
-  var all = [], startRow = 0;
-  while (true){
+  var all = [], startRow = 0, truncated = false;
+  for (var pg=0; pg<maxPages; pg++){
+    if (deadline && new Date().getTime() > deadline){ truncated = true; break; }
+    var t1 = new Date().getTime();
     var res = UrlFetchApp.fetch(base, {
       method:'post', contentType:'application/json',
       headers:{ Authorization:'Bearer '+ScriptApp.getOAuthToken() },
       payload: JSON.stringify({
         startDate:start, endDate:end, dimensions:['page','query'],
         dimensionFilterGroups:[{ filters:[{ dimension:'page', operator:'contains', expression:PAGE_QUERY_CONFIG.pageContains }] }],
-        rowLimit:PAGE_QUERY_CONFIG.rowLimit, startRow:startRow
+        rowLimit:rowLimit, startRow:startRow
       }),
       muteHttpExceptions:true
     });
     var code = res.getResponseCode();
     if (code!==200) throw new Error('GSC '+code+': '+res.getContentText().slice(0,200));
     var rows = JSON.parse(res.getContentText()).rows || [];
+    pqLog_('    '+start+'〜'+end+' '+(pg+1)+'回目：'+rows.length+' 行（'+((new Date().getTime()-t1)/1000).toFixed(1)+' 秒）');
     all = all.concat(rows);
-    if (rows.length < PAGE_QUERY_CONFIG.rowLimit) break;
+    if (rows.length < rowLimit) break;
     startRow += rows.length;
+    if (pg === maxPages-1) truncated = true;
   }
   // ページごとにまとめ、クリック数→表示回数の順に並べて上位だけ残す
   var byPage = {};
@@ -784,44 +798,47 @@ function fetchPageQuery_(siteUrl, start, end){
       out.push([p, r.keys[1], r.clicks, r.impressions, Math.round(r.position*10)/10, CONFIG.brandRegex.test(r.keys[1]) ? 1 : 0]);
     });
   });
-  return out;
+  return { rows: out, truncated: truncated };
 }
 
-/** ドライブに gsc_page_query.json を出力する（月ごと・サイトごと。GSCの保存期間＝CONFIG.gscLookbackDays） */
+/** ドライブに gsc_page_query.json を出力する（サイトごと・期間2つ） */
 function run_buildPageQueryJson(){
-  var t0 = new Date().getTime();
-  var start = isoDaysAgo(CONFIG.gscLookbackDays), end = isoToday();
-  var out = { type:'gsc_page_query', generated:new Date().toISOString(),
-              params:{ pageContains:PAGE_QUERY_CONFIG.pageContains, topPerPage:PAGE_QUERY_CONFIG.topPerPage, start:start, end:end },
+  var t0 = new Date().getTime(), deadline = t0 + PAGE_QUERY_CONFIG.maxSeconds*1000;
+  var end = isoToday();
+  var wins = [ { label:'all', start:isoDaysAgo(CONFIG.gscLookbackDays) }, { label:'recent', start:isoDaysAgo(PAGE_QUERY_CONFIG.recentDays) } ];
+  var out = { type:'gsc_page_query', generated:new Date().toISOString(), partial:false,
+              params:{ pageContains:PAGE_QUERY_CONFIG.pageContains, topPerPage:PAGE_QUERY_CONFIG.topPerPage, end:end, windows:wins },
               sites:{} };
-  var months = monthList_(start, end), nRows = 0, nFail = 0;
+  pqLog_('開始：'+CONFIG.gscSites.length+' サイト × '+wins.length+' 期間');
   for (var i=0;i<CONFIG.gscSites.length;i++){
     var url = CONFIG.gscSites[i];
     var key = url.replace(/^https?:\/\//,'').replace(/^sc-domain:/,'').replace(/\/$/,'');
-    out.sites[key] = { months: [] };
-    months.forEach(function(m){
+    out.sites[key] = { windows: {} };
+    pqLog_(key);
+    for (var j=0;j<wins.length;j++){
+      if (new Date().getTime() > deadline){ out.partial = true; pqLog_('  時間切れのため '+wins[j].label+' 以降は未取得'); break; }
       try {
-        var rows = fetchPageQuery_(url, m.start, m.end);
-        nRows += rows.length;
-        out.sites[key].months.push({ ym:m.ym, start:m.start, end:m.end, complete:m.complete, rows:rows });
-      } catch(err){ nFail++; Logger.log('GSC page×query失敗 %s %s: %s', key, m.ym, err); }
-    });
-    Logger.log('%s：%s か月分を取得（経過 %s 秒）', key, out.sites[key].months.length, Math.round((new Date().getTime()-t0)/1000));
+        var r = fetchPageQuery_(url, wins[j].start, end, PAGE_QUERY_CONFIG.rowLimit, PAGE_QUERY_CONFIG.maxPages, deadline);
+        out.sites[key].windows[wins[j].label] = { start:wins[j].start, end:end, truncated:r.truncated, rows:r.rows };
+        if (r.truncated) out.partial = true;
+        pqLog_('  '+wins[j].label+'：'+r.rows.length+' 行を保存'+(r.truncated ? '（途中まで）' : ''));
+      } catch(err){ out.partial = true; pqLog_('  '+wins[j].label+' 失敗：'+err); }
+    }
   }
   var text = JSON.stringify(out);
   var folder = CONFIG.driveFolderId ? DriveApp.getFolderById(CONFIG.driveFolderId) : DriveApp.getRootFolder();
   var it = folder.getFilesByName(PAGE_QUERY_CONFIG.fileName);
   if (it.hasNext()) { it.next().setContent(text); } else { folder.createFile(PAGE_QUERY_CONFIG.fileName, text, MimeType.PLAIN_TEXT); }
-  Logger.log('生成完了：%s（%s 行・失敗 %s 件・%s KB）', PAGE_QUERY_CONFIG.fileName, nRows, nFail, Math.round(text.length/1024));
+  pqLog_('生成完了：'+PAGE_QUERY_CONFIG.fileName+'（'+Math.round(text.length/1024)+' KB・'+Math.round((new Date().getTime()-t0)/1000)+' 秒'+(out.partial ? '・一部未取得あり' : '')+'）');
 }
 
-/** 確認用：最初のサイトの直近の月について、ページ別の上位の検索語をログに出す（ファイルは作らない） */
+/** 確認用（数秒で終わる）：最初のサイトの直近14日について、ページ別の上位の検索語を最大10行ログに出す。ファイルは作らない */
 function debug_pageQuery(){
-  var url = CONFIG.gscSites[0];
-  var ms = monthList_(isoDaysAgo(60), isoToday());
-  var m = ms[0];
-  var rows = fetchPageQuery_(url, m.start, m.end);
-  Logger.log('%s %s：%s 行', url, m.ym, rows.length);
-  rows.slice(0, 15).forEach(function(r){ Logger.log('  %s  「%s」  クリック%s  表示%s  順位%s%s', r[0], r[1], r[2], r[3], r[4], r[5] ? '（指名）' : ''); });
+  var url = CONFIG.gscSites[0], t0 = new Date().getTime();
+  pqLog_('確認開始：'+url);
+  var r = fetchPageQuery_(url, isoDaysAgo(14), isoToday(), 50, 1, t0 + 60000);
+  pqLog_(r.rows.length+' 行（'+((new Date().getTime()-t0)/1000).toFixed(1)+' 秒）');
+  r.rows.slice(0, 10).forEach(function(x){ pqLog_('  '+x[0]+'  「'+x[1]+'」  クリック'+x[2]+'  表示'+x[3]+'  順位'+x[4]+(x[5] ? '（指名）' : '')); });
+  pqLog_('確認終了');
 }
 // ▲▲▲ ページ別の検索語の追加 ここまで ▲▲▲
