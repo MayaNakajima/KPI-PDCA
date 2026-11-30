@@ -104,6 +104,22 @@ input[type=text],input[type=number],input[type=date],select.wide{width:100%}
 .modal-bg.on{display:flex}
 .modal{background:#fff;border-radius:12px;width:640px;max-width:94vw;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
 .modal-hd{padding:15px 20px;border-bottom:1px solid var(--border);font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.sr-modal{width:1180px;max-width:97vw;height:92vh;max-height:92vh;display:flex;flex-direction:column;overflow:hidden}
+.sr-top{padding:8px 16px;border-bottom:1px solid var(--border);background:#f8fafc;font-size:12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.sr-top select{font-size:12px;padding:3px 6px}
+.sr-bar{height:8px;background:#e2e8f0;border-radius:4px;overflow:hidden;min-width:180px;flex:1}.sr-bar>i{display:block;height:100%;background:#16a34a}
+.sr-body{flex:1;overflow:auto;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-content:start}
+.sr-col h4{margin:0 0 6px;font-size:12px;color:var(--navy);border-left:4px solid #4F46E5;padding-left:6px}
+.sr-kv{display:grid;grid-template-columns:92px 1fr;gap:3px 8px;font-size:12px;margin-bottom:10px}.sr-kv>b{color:#64748b;font-weight:600}.sr-kv>div{white-space:pre-wrap;word-break:break-word}
+.sr-chip{display:flex;gap:6px;align-items:flex-start;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;margin-bottom:5px;font-size:12px;background:#fff}
+.sr-chip .t{flex:1;min-width:0}.sr-chip .x{cursor:pointer;color:#b91c1c;font-weight:700}
+.sr-chip.ng{background:#fef3c7;border-color:#fcd34d}.sr-chip.sug{background:#f5f3ff;border-color:#c4b5fd}
+.sr-chip .sub{color:#64748b;font-size:11px}
+.sr-ft{padding:10px 16px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f8fafc}
+.sr-ft .btn.rec{outline:3px solid #fbbf24}
+.sr-ft kbd,.sr-top kbd{background:#e2e8f0;border-radius:3px;padding:0 4px;font-size:11px}
+.sr-search{width:100%;font-size:12px;padding:4px 6px;margin-bottom:4px}
+.sr-pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}
 .modal-bd{padding:20px}.modal-ft{padding:13px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
 .chk-row{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
 .chk-row label{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;cursor:pointer}
@@ -161,6 +177,11 @@ table.sh td.del{color:#999;text-decoration:line-through}
 table.sh td.ro{background:#f1f5f9;color:#475569}
 table.sh td.ro.sel{background:#dce7f5}
 table.sh td.ro.act{background:#f1f5f9}
+table.sh td.kb-0{background:#dbeafe;color:#1e3a8a}
+table.sh td.kb-1{background:#fef3c7;color:#92400e}
+table.sh td.kb-2{background:#dcfce7;color:#166534}
+table.sh td.kb-3{background:#fee2e2;color:#991b1b}
+table.sh td.kb-0.sel,table.sh td.kb-1.sel,table.sh td.kb-2.sel,table.sh td.kb-3.sel{background:#dce7f5}
 .sh-ro{padding:4px 6px;background:#f1f5f9;border-radius:4px;color:#475569;min-height:16px;white-space:pre-wrap;word-break:break-all}
 table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
 .sh-so{font-size:9px;margin-left:2px}
@@ -273,6 +294,7 @@ table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
         <button class="btn btn-ghost btn-sm" id="shPanelBtn" onclick="shTogglePanel()">📄 詳細パネル</button>
         <button class="btn btn-ghost btn-sm" id="shPendBtn" onclick="shTogglePending()" title="状態が「候補」の行だけを表示／もとのシートに戻す">⏳ 採否待ち（0）</button>
         <button class="btn btn-green btn-sm" onclick="shAddCandidateRow()" title="施策の候補（状態＝候補）を最終行に追加します。採否の定例で採用すると、通常の施策になります">＋候補を追加</button>
+        <button class="btn btn-primary btn-sm" id="shSeiriBtn" onclick="seiriOpen()" title="施策を1件ずつ見て、元施策とのつながりと終わり方を決めます（やりっぱなしの整理）">🔗 PDCA整理</button>
         <button class="btn btn-ghost btn-sm" onclick="shClearSort()">並べ替えを解除</button>
         <button class="btn btn-ghost btn-sm" onclick="shClearFilters()">フィルタをすべて解除</button>
         <span class="sh-fs" id="shFs"><b>文字サイズ</b><span data-fs="s" onclick="shSetFs('s')">S</span><span data-fs="m" onclick="shSetFs('m')">M</span><span data-fs="l" onclick="shSetFs('l')">L</span></span>
@@ -408,6 +430,14 @@ table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
   <div class="modal-ft"><button class="btn btn-ghost" onclick="closeDlModal()">キャンセル</button><button class="btn btn-green" onclick="runExport()">⬇ 出力</button></div>
 </div></div>
 
+<!-- PDCA整理（2026-11-26）：施策を1件ずつ見て、元施策とのつながり・終わり方を決める -->
+<div class="modal-bg" id="seiriModal"><div class="modal sr-modal">
+  <div class="modal-hd"><span>🔗 PDCA整理　<span class="muted" style="font-weight:400;font-size:12px">施策を1件ずつ見て、元施策とのつながりと「終わり方」を決めます</span></span><span style="cursor:pointer;font-size:18px" onclick="seiriClose()" title="閉じる（Esc）">✕</span></div>
+  <div class="sr-top" id="srTop"></div>
+  <div class="sr-body" id="srBody"></div>
+  <div class="sr-ft" id="srFt"></div>
+</div></div>
+
 <!-- CONFLICT RESOLUTION MODAL (F3) -->
 <div class="modal-bg" id="conflictModal"><div class="modal" style="width:720px">
   <div class="modal-hd"><span>施策の競合解決（<span id="cfCount">0</span>件）</span><span style="cursor:pointer" onclick="closeConflictModal()">✕</span></div>
@@ -500,7 +530,7 @@ function mLabel(ym){const[y,m]=ym.split('-');return`${y.slice(2)}/${m}`;}
 function fmt(n){if(n===null||n===undefined||isNaN(n))return'—';n=Math.round(n*10)/10;return n.toLocaleString('ja-JP');}
 function pct(n){if(n===null||!isFinite(n))return'—';return(n*100).toFixed(0)+'%';}
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2200);}
-function markUnsaved(){document.getElementById('unsavedDot').classList.add('on');try{localStorage.setItem('kpiV2Draft',JSON.stringify(DATA));}catch(e){}}
+function markUnsaved(){if(typeof seiriReset==='function')seiriReset();document.getElementById('unsavedDot').classList.add('on');try{localStorage.setItem('kpiV2Draft',JSON.stringify(DATA));}catch(e){}}
 function selMonths(){return FYM.slice(ST.mFrom,ST.mTo+1);}
 function bizList(){return ST.biz==='ALL'?BIZ4:[ST.biz];}
 function curBiz(){return ST.biz==='ALL'?'UN':ST.biz;}
@@ -920,7 +950,7 @@ const SH_NEW=[
  {label:'判定',f:'judge',t:'list',w:9,grp:'pdca',opts:['達成','未達']},
  {label:'次の一手',f:'nextAct',t:'long',w:30,grp:'pdca'},
  {label:'サイクル数',f:'cycleNo',t:'text',w:9,grp:'pdca'},
- {label:'親施策No',f:'parentNo',t:'text',w:9,grp:'pdca'},
+ {label:'元施策No\n（D列と連動）',f:'parentNo',t:'text',w:11,grp:'pdca'},
  {label:'出所',f:'proposedFrom',t:'list',w:11,grp:'pdca',opts:['PDCA記録','手動','GEO','ROI','DSP','月次レポート','AI分析','AI発案','AI次の一手']},
  {label:'提案日',f:'proposedDate',t:'date',w:12,grp:'pdca'},
  {label:'根拠',f:'evidence',t:'long',w:30,grp:'pdca'},
@@ -928,8 +958,13 @@ const SH_NEW=[
  {label:'採否',f:'adopt',t:'text',w:8,grp:'adopt',ro:true},
  {label:'採否の理由',f:'adoptReason',t:'long',w:28,grp:'adopt',ro:true},
  {label:'決定日',f:'adoptDate',t:'date',w:12,grp:'adopt',ro:true},
- {label:'決定者',f:'adoptBy',t:'text',w:10,grp:'adopt',ro:true}];
-const SH_NEWC={pdca:{h1:'#C7D2FE',h2:'#4F46E5',name:'PDCA（追加）'},auto:{h1:'#C7D2FE',h2:'#64748b',name:'PDCA（追加）'},adopt:{h1:'#FDE68A',h2:'#B45309',name:'採否'}};
+ {label:'決定者',f:'adoptBy',t:'text',w:10,grp:'adopt',ro:true},
+ /* PDCA整理（2026-11-26）：元施策（複数）・終わり方・PDCA区分。既存の列の右端にだけ追加（列記号がずれないよう、いちばん右に並べる） */
+ {label:'終わり方',f:'endKind',t:'list',w:11,grp:'seiri',opts:['検証待ち','次の施策へ','完了','検証不要']},
+ {label:'つながり\n確認',f:'tsunagiChk',t:'list',w:9,grp:'seiri',opts:['確認済み']},
+ {label:'PDCA区分\n（自動）',f:'pdcaKubun',t:'text',w:11,grp:'seiri',ro:true},
+ {label:'つながり\n（自動）',f:'tsunagari',t:'text',w:16,grp:'seiri',ro:true}];
+const SH_NEWC={pdca:{h1:'#C7D2FE',h2:'#4F46E5',name:'PDCA（追加）'},auto:{h1:'#C7D2FE',h2:'#64748b',name:'PDCA（追加）'},adopt:{h1:'#FDE68A',h2:'#B45309',name:'採否'},seiri:{h1:'#BBF7D0',h2:'#15803D',name:'PDCA整理'}};
 function shLetter(n){let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
 const SH={sheet:null,rows:[],cols:[],r:0,c:0,er:0,ec:0,editing:false,mode:null,composing:false,undo:[],redo:[],panel:false,panelRow:null,drag:false,dd:null,inited:false,pending:false};
 function shCols(biz){
@@ -942,7 +977,272 @@ function shColBy(f){return SH.cols.find(c=>c.f===f);}
 function shPx(w){return Math.round(w*7+5);}
 function shKsets(s){if(Array.isArray(s.kpiSets)&&s.kpiSets.length)return s.kpiSets;return(s.kpi||s.goal||s.actual)?[{kpi:s.kpi||null,goal:s.goal||null,actual:s.actual||null}]:[];}
 function shKsetHas(k){return !!(k&&(k.kpi||k.goal||k.actual||k.actualExtra));}
-function shGet(s,f){const m=f.match(/^k(\d)\.(\w+)$/);if(m){const k=shKsets(s)[+m[1]];return k&&k[m[2]]!=null?String(k[m[2]]):'';}return s[f]==null?'':String(s[f]);}
+/* ===== PDCA整理（2026-11-26 中島さん承認）：元施策（複数）・終わり方・PDCA区分 =====
+   ・元施策＝Excelの「関連施策No.」（D列）を正とする。複数は「,」区切り（例：178,180）。候補の「親施策No」(parentNo) は、D列と同じ内容にそろえる。
+   ・区分は「終わり方」（人が入れる）とつながりから自動で決まる（共通資料の停滞検知・今週やることの土台）。 */
+var SEIRI_C=null;
+function seiriReset(){SEIRI_C=null;}
+/* 文字から施策Noを取り出す。区切りは , 、 ・ 空白など。区切りのない3桁×n（例：169175）は3桁ずつに分ける（その事業にあるNoのときだけ）。それ以外の4桁以上は「要確認」 */
+function seiriParse(txt,own,known){
+  const nos=[],ng=[];
+  (String(txt==null?'':txt).match(/\d+/g)||[]).forEach(d=>{
+    let parts=[d];
+    if(d.length>3){
+      parts=(d.length%3===0)?d.match(/\d{3}/g):null;
+      if(!parts||!parts.every(p=>known.has(String(parseInt(p,10))))){ng.push(d);return;}
+    }
+    parts.forEach(p=>{const n=String(parseInt(p,10));if(n===String(own==null?'':own).trim())return;if(!nos.includes(n))nos.push(n);});
+  });
+  return {nos,ng};
+}
+function seiriInfo(biz){
+  if(!SEIRI_C)SEIRI_C={};
+  if(SEIRI_C[biz])return SEIRI_C[biz];
+  const rows=(DATA.shisaku&&DATA.shisaku[biz])||[];
+  const known=new Set(rows.map(s=>String(s.no==null?'':s.no).trim()).filter(Boolean));
+  const parents=new Map(),children={};
+  rows.forEach(s=>{
+    if(s.deleteFlag)return;
+    const raw=(s.kanren!=null&&String(s.kanren).trim()!=='')?s.kanren:s.parentNo;
+    const r=seiriParse(raw,s.no,known);parents.set(s,r);
+    r.nos.forEach(p=>{(children[p]=children[p]||[]).push(s);});
+  });
+  return SEIRI_C[biz]={known,parents,children};
+}
+function seiriParents(s,biz){return seiriInfo(biz).parents.get(s)||{nos:[],ng:[]};}
+function seiriChildren(s,biz){return (seiriInfo(biz).children[String(s.no==null?'':s.no).trim()]||[]).filter(x=>x!==s);}
+const SEIRI_KB=['PDCA中','案待ち','完了でOK','不明'];
+function seiriKubun(s,biz){
+  if(s.status==='候補')return '候補';
+  const e=s.endKind||'';
+  if(e==='完了'||e==='検証不要'||s.adopt==='非採用')return '完了でOK';
+  if(e==='検証待ち')return 'PDCA中';
+  if(e==='次の施策へ')return seiriChildren(s,biz).length?'PDCA中':'案待ち';
+  if(/進行|検証中|確認中|未着手/.test(s.status||''))return 'PDCA中';
+  return '不明';
+}
+function seiriLink(s,biz){
+  const p=seiriParents(s,biz),chk=s.tsunagiChk==='確認済み';
+  if(p.nos.length||p.ng.length)return '◀'+p.nos.join('・')+(p.ng.length?(p.nos.length?'・':'')+'？'+p.ng.join('・'):'')+(chk?'':'（未確認）');
+  return chk?'🌱起点':'未確認';
+}
+const SEIRI_FIELDS=['kanren','parentNo','endKind','tsunagiChk','status','adopt','no'];
+function seiriRefreshCells(){
+  seiriReset();
+  const cs=SH.cols.filter(c=>c.f==='pdcaKubun'||c.f==='tsunagari');
+  if(!cs.length)return;
+  SH.rows.forEach(s=>cs.forEach(c=>shRefreshCell(s,c)));
+}
+/* ===== 🔗 PDCA整理の画面（施策を1件ずつ見て、つながりと終わり方を決める） ===== */
+const SR={biz:'UN',bucket:'cand',onlyTodo:true,list:[],i:0,today:0,res:[],sug:[],ser:[],q:'',open:false};
+const SR_BUCKETS=[['cand','候補（元施策の確認）'],['run','進行中・検証中'],['done_act','完了（実績または検証日あり）'],['done_none','完了（実績も検証日もなし）'],['other','その他（未着手・保留・中止など）'],['all','すべて']];
+function seiriHasActual(s){return shKsets(s).some(k=>k&&(k.actual||k.actualExtra))||!!s.actual;}
+function seiriBucket(s){
+  if(s.status==='候補')return 'cand';
+  const st=s.status||'';
+  if(/進行|検証中|確認中/.test(st))return 'run';
+  if(st.includes('完了'))return (seiriHasActual(s)||s.check)?'done_act':'done_none';
+  return 'other';
+}
+/* 整理済み＝つながりを「確認済み」にして、（候補以外は）終わり方も決めた施策 */
+function seiriDone(s){return s.tsunagiChk==='確認済み'&&(s.status==='候補'||!!s.endKind);}
+function seiriRows(biz){return (DATA.shisaku[biz]||[]).filter(s=>!s.deleteFlag);}
+function seiriFind(biz,no){const n=String(no).trim();const m=seiriRows(biz).filter(r=>String(r.no==null?'':r.no).trim()===n);return m.find(r=>r.status!=='候補')||m[0]||null;}
+function seiriBuild(){
+  let rows=seiriRows(SR.biz).filter(s=>SR.bucket==='all'||seiriBucket(s)===SR.bucket);
+  if(SR.onlyTodo)rows=rows.filter(s=>!seiriDone(s));
+  const num=s=>{const n=parseInt(s.no,10);return isNaN(n)?1e9:n;};
+  /* 似た施策が続く順（施策種類→手法→公開日→No）。同じ種類を続けて見ると判断しやすい */
+  rows.sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','ja')||(a.method||'').localeCompare(b.method||'','ja')||String(a.release||'').localeCompare(String(b.release||''))||num(a)-num(b));
+  SR.list=rows;SR.i=0;SR.q='';
+}
+/* 機械の提案（理由つき。決めるのは人） */
+function seiriPropose(s){
+  if(s.status==='候補')return null;
+  const st=s.status||'';
+  if(seiriChildren(s,SR.biz).length)return {kind:'次の施策へ',why:'この施策を元にした施策・候補がすでにあります'};
+  if(/検証中|確認中|進行/.test(st))return {kind:'検証待ち',why:'状態が「'+st+'」です'};
+  if(st.includes('中止'))return {kind:'完了',why:'中止した施策です'};
+  if(st.includes('完了')){
+    if(seiriHasActual(s))return {kind:'完了',why:'実績が入っていて、続きの施策が見当たりません'};
+    const hasKpi=shKsets(s).some(k=>k&&(k.kpi||k.goal));
+    if(!hasKpi&&!s.check)return {kind:'検証不要',why:'KPI・目標・実績・検証日がありません（検証が設計されていない施策）'};
+    return {kind:'検証待ち',why:'KPIや検証日はあるが、実績が未記入です'};
+  }
+  return null;
+}
+/* 元施策の候補（内容の近さ・同じコラム／メルマガ／WP／事例会社）。完了済みでなくてもよい。日付が元施策のほうが後なら除く */
+function seiriBig(t){const x=String(t||'').replace(/[\s　「」『』（）()【】、。,.・:：\/\-_※]/g,'');const set=new Set();for(let i=0;i<x.length-1;i++)set.add(x.slice(i,i+2));return set;}
+function seiriYm(d){const m=String(d||'').match(/(\d{4})\D{1,2}(\d{1,2})/);return m?(+m[1])*12+(+m[2]):null;}
+function seiriSuggest(s){
+  const biz=SR.biz,me=seiriBig((s.naiyo||'')+(s.mokuteki||'')),pn=new Set(seiriParents(s,biz).nos);
+  const myYm=seiriYm(s.status==='候補'?s.proposedDate:(s.release||s.startDate||s.check));
+  const out=[];
+  seiriRows(biz).forEach(p=>{
+    if(p===s||p.status==='候補'||pn.has(String(p.no).trim()))return;
+    const pYm=seiriYm(p.release||p.startDate||p.check);
+    if(myYm!=null&&pYm!=null&&pYm>myYm)return;
+    let sc=0;const why=[];
+    const pb=seiriBig((p.naiyo||'')+(p.mokuteki||''));let inter=0;me.forEach(g=>{if(pb.has(g))inter++;});
+    const uni=me.size+pb.size-inter,j=uni?inter/uni:0;
+    if(j>=0.08){sc+=Math.round(j*100);why.push('内容が近い');}
+    [['columnNo','コラムNo'],['mailNo','メルマガNo'],['wpNo','WP No'],['jireiCompany','事例会社']].forEach(([f,l])=>{if(s[f]&&p[f]&&String(s[f]).trim()===String(p[f]).trim()){sc+=25;why.push('同じ'+l);}});
+    if(!why.length)return;
+    if(s.cat&&p.cat===s.cat)sc+=8;
+    if(s.method&&p.method===s.method)sc+=8;
+    if(sc<20)return;
+    out.push({p,sc,why:[...new Set(why)]});
+  });
+  out.sort((a,b)=>b.sc-a.sc);
+  return out.slice(0,5);
+}
+function seiriSeries(s){
+  const fs=['columnNo','mailNo','wpNo','jireiCompany'],out=[];
+  seiriRows(SR.biz).forEach(r=>{if(r===s||r.status==='候補')return;if(fs.some(f=>s[f]&&r[f]&&String(s[f]).trim()===String(r[f]).trim()))out.push(r);});
+  out.sort((a,b)=>(parseInt(a.no,10)||0)-(parseInt(b.no,10)||0));
+  return out.slice(0,8);
+}
+/* 値の変更（元に戻す・やり直しはシートと共通）。D列と元施策Noは同じ内容にそろえる */
+function seiriSet(s,pairs){
+  const batch=[];
+  Object.keys(pairs).forEach(f=>{
+    const nv=(pairs[f]==null||pairs[f]==='')?'':String(pairs[f]),ov=s[f]==null?'':String(s[f]);
+    if(ov===nv)return;
+    s[f]=nv===''?null:nv;batch.push({s,f,o:ov,n:nv});
+  });
+  if(!batch.length)return;
+  s.updatedAt=new Date().toISOString();SH.undo.push(batch);SH.redo=[];markUnsaved();
+}
+function seiriChangeParents(s,fn){
+  const p=seiriParents(s,SR.biz),nos=p.nos.slice(),ng=p.ng.slice();fn(nos,ng);
+  const v=nos.concat(ng).join(','),f={kanren:v,parentNo:v};
+  if(nos.length&&!s.cycleNo){const mx=Math.max(...nos.map(n=>{const r=seiriFind(SR.biz,n);return r?(parseInt(r.cycleNo,10)||1):1;}));f.cycleNo=String(mx+1);}
+  seiriSet(s,f);
+}
+function seiriLine(r){return `<b>${escHtml(labelOf(r))}</b>${escHtml(trunc(r.naiyo||r.mokuteki||'',46))}<div class="sub">${escHtml([r.cat,r.method,r.status,r.release&&String(r.release).slice(0,10)].filter(Boolean).join('／'))}</div>`;}
+const SR_KBC=['#dbeafe;color:#1e3a8a','#fef3c7;color:#92400e','#dcfce7;color:#166534','#fee2e2;color:#991b1b'];
+function seiriOpen(){
+  if(!SHEET_BIZ.includes(SR.biz)||SR.biz===''){SR.biz='UN';}
+  if(SH.sheet&&SHEET_BIZ.includes(SH.sheet))SR.biz=SH.sheet;
+  if(SH.editing)shCommit();
+  SR.open=true;seiriReset();seiriBuild();seiriRender();
+  document.getElementById('seiriModal').classList.add('on');
+  document.addEventListener('keydown',seiriKey,true);
+}
+function seiriClose(){
+  SR.open=false;document.getElementById('seiriModal').classList.remove('on');
+  document.removeEventListener('keydown',seiriKey,true);
+  seiriReset();try{renderAll();}catch(e){}
+}
+function seiriKey(e){
+  if(!SR.open)return;
+  const t=e.target&&e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT'){if(e.key==='Escape'){e.target.blur();e.preventDefault();}return;}
+  const s=SR.list[SR.i],k=e.key;
+  if(k==='Escape'){e.preventDefault();seiriClose();return;}
+  if(k==='ArrowLeft'){e.preventDefault();seiriGo(-1);return;}
+  if(k==='ArrowRight'){e.preventDefault();seiriGo(1);return;}
+  if(!s)return;
+  if(k==='5'){e.preventDefault();seiriAdvance();return;}
+  if(s.status==='候補'){
+    if(k==='1'){e.preventDefault();seiriConfirm();}
+    else if(k==='Enter'){e.preventDefault();seiriConfirm();}
+    return;
+  }
+  const map={'1':'検証待ち','2':'次の施策へ','3':'完了','4':'検証不要'};
+  if(map[k]){e.preventDefault();seiriDecide(map[k]);return;}
+  if(k==='Enter'){const r=seiriPropose(s);if(r){e.preventDefault();seiriDecide(r.kind);}}
+}
+function seiriGo(d){if(!SR.list.length)return;SR.i=Math.max(0,Math.min(SR.list.length-1,SR.i+d));SR.q='';seiriRender();}
+function seiriAdvance(){
+  let j=SR.i+1;if(SR.onlyTodo)while(j<SR.list.length&&seiriDone(SR.list[j]))j++;
+  SR.q='';
+  if(j>=SR.list.length){toast('このリストの最後です（←で戻れます）');seiriRender();return;}
+  SR.i=j;seiriRender();
+}
+function seiriDecide(kind){
+  const s=SR.list[SR.i];if(!s)return;
+  seiriSet(s,{endKind:kind,tsunagiChk:'確認済み'});SR.today++;
+  toast(labelOf(s,SR.biz)+'：'+kind+(kind==='次の施策へ'&&!seiriChildren(s,SR.biz).length?'（次の施策がまだないので「案待ち」になります）':''));
+  seiriAdvance();
+}
+function seiriConfirm(){
+  const s=SR.list[SR.i];if(!s)return;
+  seiriSet(s,{tsunagiChk:'確認済み'});SR.today++;
+  toast(labelOf(s,SR.biz)+'：つながりを確認済みにしました'+(seiriParents(s,SR.biz).nos.length?'':'（起点）'));
+  seiriAdvance();
+}
+function seiriAct(kind,src,k){
+  const s=SR.list[SR.i],row=(SR[src]||[])[k];if(!s||!row)return;
+  const r=row.p||row;
+  if(kind==='par'&&(r.status==='候補'||r.no==null||String(r.no).trim()==='')){toast('候補は元施策にできません（採用して施策Noが付いてから選べます）');return;}
+  if(kind==='par'){const n=String(r.no).trim();seiriChangeParents(s,nos=>{if(!nos.includes(n))nos.push(n);});}
+  else if(kind==='chi'){const n=String(s.no).trim();seiriChangeParents(r,nos=>{if(!nos.includes(n))nos.push(n);});}
+  seiriReset();seiriRender();
+}
+function seiriRemovePar(tok){const s=SR.list[SR.i];if(!s)return;seiriChangeParents(s,(nos,ng)=>{let i=nos.indexOf(tok);if(i>=0)nos.splice(i,1);i=ng.indexOf(tok);if(i>=0)ng.splice(i,1);});seiriReset();seiriRender();}
+function seiriRemoveChild(k){const s=SR.list[SR.i],c=(SR.kids||[])[k];if(!s||!c)return;const n=String(s.no).trim();seiriChangeParents(c,nos=>{const i=nos.indexOf(n);if(i>=0)nos.splice(i,1);});seiriReset();seiriRender();}
+function seiriNewCand(){
+  const s=SR.list[SR.i];if(!s)return;const n=String(s.no).trim();
+  const c=shNewCandidate(SR.biz,{parentNo:n,kanren:n,cycleNo:String((parseInt(s.cycleNo,10)||1)+1),daibunrui:s.daibunrui||null,cat:s.cat||null,method:s.method||null,tsunagiChk:'確認済み'});
+  seiriReset();toast('次の施策の候補を作りました：'+labelOf(c,SR.biz)+'（「採否待ち」シートで内容を書いてください。施策Noは採用したときに付きます）');seiriRender();
+}
+function seiriQuery(q){
+  SR.q=q;const el=document.getElementById('srRes'),s=SR.list[SR.i];if(!el||!s)return;
+  const t=String(q||'').trim().toLowerCase();
+  if(!t){el.innerHTML='';SR.res=[];return;}
+  const noq=t.replace(/^no\.?\s*/,'');
+  const rows=seiriRows(SR.biz).filter(r=>r!==s&&(String(r.no).trim()===noq||[r.naiyo,r.mokuteki,r.cat,r.method,r.columnNo,r.mailNo,r.wpNo,r.jireiCompany].some(v=>v&&String(v).toLowerCase().includes(t)))).slice(0,8);
+  SR.res=rows;
+  el.innerHTML=rows.map((r,k)=>`<div class="sr-chip"><div class="t">${seiriLine(r)}</div>${r.status==='候補'?'':`<button class="btn btn-ghost btn-sm" onclick="seiriAct('par','res',${k})">元施策に</button>`}<button class="btn btn-ghost btn-sm" onclick="seiriAct('chi','res',${k})">次の施策に</button></div>`).join('')||'<div class="muted" style="font-size:11px">見つかりません</div>';
+}
+function seiriRender(){
+  const top=document.getElementById('srTop'),body=document.getElementById('srBody'),ft=document.getElementById('srFt');
+  const all=seiriRows(SR.biz),bk=all.filter(s=>SR.bucket==='all'||seiriBucket(s)===SR.bucket),dn=bk.filter(seiriDone).length,adn=all.filter(seiriDone).length;
+  const pct=bk.length?Math.round(dn/bk.length*100):0;
+  top.innerHTML=`<label>事業 <select onchange="SR.biz=this.value;seiriReset();seiriBuild();seiriRender()">${SHEET_BIZ.map(b=>`<option${b===SR.biz?' selected':''}>${b}</option>`).join('')}</select></label>
+    <label>対象 <select onchange="SR.bucket=this.value;seiriBuild();seiriRender()">${SR_BUCKETS.map(([k,l])=>`<option value="${k}"${k===SR.bucket?' selected':''}>${l}（${all.filter(s=>k==='all'||seiriBucket(s)===k).length}）</option>`).join('')}</select></label>
+    <label><input type="checkbox" ${SR.onlyTodo?'checked':''} onchange="SR.onlyTodo=this.checked;seiriBuild();seiriRender()"> 未整理だけ</label>
+    <span>整理済み <b>${dn}</b>／${bk.length}件（この対象）　<b>${adn}</b>／${all.length}件（${SR.biz}全体）　今日 <b>${SR.today}</b>件</span><div class="sr-bar" title="この対象の進み具合"><i style="width:${pct}%"></i></div>`;
+  const s=SR.list[SR.i];
+  if(!s){body.innerHTML='<div class="empty" style="grid-column:1/-1">対象の施策はありません。「未整理だけ」を外すか、対象を変えてください。</div>';ft.innerHTML='<button class="btn btn-ghost" onclick="seiriClose()">閉じる</button>';return;}
+  const isCand=s.status==='候補',par=seiriParents(s,SR.biz),kids=seiriChildren(s,SR.biz);
+  SR.kids=kids;SR.sug=seiriSuggest(s);SR.ser=seiriSeries(s);
+  const kb=seiriKubun(s,SR.biz),kbi=SEIRI_KB.indexOf(kb);
+  const kv=(l,v)=>v?`<b>${l}</b><div>${escHtml(String(v))}</div>`:'';
+  const kp=shKsets(s).filter(shKsetHas).map(k=>[k.kpi,k.goal&&('目標 '+k.goal),k.actual&&('実績 '+k.actual),k.actualExtra&&('実績(追加) '+k.actualExtra)].filter(Boolean).join('／')).join('\n');
+  const nums=[s.columnNo&&('コラム '+s.columnNo),s.mailNo&&('メルマガ '+s.mailNo),s.wpNo&&('WP '+s.wpNo),s.jireiCompany&&('事例 '+s.jireiCompany)].filter(Boolean).join('　');
+  const left=`<div class="sr-col"><div style="font-size:14px;font-weight:700;margin-bottom:6px">${escHtml(labelOf(s,SR.biz))}　<span class="sr-pill" style="background:#e2e8f0">${escHtml(s.status||'（状態なし）')}</span> <span class="sr-pill" style="background:${kbi>=0?SR_KBC[kbi]:'#e2e8f0'}">${escHtml(kb)}</span>${seiriDone(s)?' <span class="sr-pill" style="background:#16a34a;color:#fff">整理済み</span>':''}</div>
+    <div class="sr-kv">${kv('施策内容',s.naiyo)}${kv('課題・目的',s.mokuteki)}${kv('大分類',s.daibunrui)}${kv('手法',s.method)}${kv('施策種類',s.cat)}${kv('コンテンツ',nums)}${kv('担当',s.tanto)}${kv('着手日',s.startDate)}${kv('公開/実施日',s.release)}${kv('検証日',s.check)}${kv('KPI・実績',kp)}${kv('判定',s.judge)}${kv('次の一手',s.nextAct)}${isCand?kv('出所',s.proposedFrom)+kv('根拠',s.evidence)+kv('根拠の強さ',s.evidenceLevel)+kv('提案日',s.proposedDate):''}${kv('終わり方',s.endKind)}</div>
+    ${SR.ser.length?`<h4>同じシリーズの施策（同じコラム／メルマガ／WP／事例）</h4>${SR.ser.map((r,k)=>`<div class="sr-chip"><div class="t">${seiriLine(r)}</div><button class="btn btn-ghost btn-sm" onclick="seiriAct('par','ser',${k})" title="この施策を元施策に追加">元施策に</button></div>`).join('')}`:''}</div>`;
+  const parHtml=par.nos.map(n=>{const r=seiriFind(SR.biz,n);return `<div class="sr-chip"><div class="t">${r?seiriLine(r):`<b>No.${escHtml(n)}</b> <span class="sub">（この事業に見つかりません）</span>`}</div><span class="x" title="元施策から外す" onclick="seiriRemovePar('${escHtml(n)}')">✕</span></div>`;}).join('')
+    +par.ng.map(n=>`<div class="sr-chip ng"><div class="t"><b>「${escHtml(n)}」</b><div class="sub">番号として読めません。元の記入のまま残しています（要確認）</div></div><span class="x" title="外す" onclick="seiriRemovePar('${escHtml(n)}')">✕</span></div>`).join('');
+  const right=`<div class="sr-col"><h4>元施策（この施策の前にあった施策）</h4>
+    ${parHtml||'<div class="muted" style="font-size:12px;margin-bottom:6px">元施策はまだ選ばれていません</div>'}
+    ${SR.sug.length?`<div class="muted" style="font-size:11px;margin:6px 0 3px">機械が見つけた元施策の候補（内容の近さなどから。当たっているものだけ追加してください）</div>${SR.sug.map((x,k)=>`<div class="sr-chip sug"><div class="t">${seiriLine(x.p)}<div class="sub">理由：${escHtml(x.why.join('・'))}</div></div><button class="btn btn-ghost btn-sm" onclick="seiriAct('par','sug',${k})">元施策に</button></div>`).join('')}`:''}
+    <div class="muted" style="font-size:11px;margin:8px 0 3px">施策を探す（No・内容・種類・コラムNoなど）</div>
+    <input class="sr-search" id="srQ" placeholder="例：178　／　シナリオメール" value="${escHtml(SR.q)}" oninput="seiriQuery(this.value)"><div id="srRes"></div>
+    <h4 style="margin-top:14px">次の施策（この施策の後に続くもの）</h4>
+    ${kids.length?kids.map((c,k)=>`<div class="sr-chip"><div class="t">${seiriLine(c)}</div><span class="x" title="つながりを外す" onclick="seiriRemoveChild(${k})">✕</span></div>`).join(''):'<div class="muted" style="font-size:12px;margin-bottom:6px">次の施策はまだありません</div>'}
+    <button class="btn btn-ghost btn-sm" onclick="seiriNewCand()" title="この施策を元施策とする候補の行を作ります">＋次の施策の候補を作る</button></div>`;
+  body.innerHTML=left+right;
+  const rec=seiriPropose(s);
+  const nav=`<button class="btn btn-ghost" onclick="seiriGo(-1)" ${SR.i===0?'disabled':''}>← 前</button><span style="font-size:12px"><b>${SR.i+1}</b>／${SR.list.length}</span><button class="btn btn-ghost" onclick="seiriGo(1)" ${SR.i>=SR.list.length-1?'disabled':''}>次 →</button>`;
+  let acts;
+  if(isCand){
+    const has=par.nos.length||par.ng.length;
+    acts=`<button class="btn ${has?'btn-primary rec':'btn-ghost'}" onclick="seiriConfirm()" ${has?'':'disabled'} title="元施策が選ばれているときに使います"><kbd>1</kbd> ✔ この元施策で確認済み</button>
+      <button class="btn ${has?'btn-ghost':'btn-primary rec'}" onclick="seiriConfirm()" ${has?'disabled':''} title="元施策がない＝新しく始めるPDCAとして確認します"><kbd>1</kbd> 🌱 元施策なし（起点）で確認済み</button>
+      <button class="btn btn-ghost" onclick="seiriAdvance()"><kbd>5</kbd> あとで</button>
+      <span class="muted" style="font-size:11px">候補の採否は、シートの「採否待ち」で行います</span>`;
+  }else{
+    acts=[['検証待ち','1'],['次の施策へ','2'],['完了','3'],['検証不要','4']].map(([k,n])=>`<button class="btn ${rec&&rec.kind===k?'btn-primary rec':'btn-ghost'}" onclick="seiriDecide('${k}')"${s.endKind===k?' style="box-shadow:inset 0 0 0 2px #16a34a"':''}><kbd>${n}</kbd> ${k}</button>`).join('')
+      +`<button class="btn btn-ghost" onclick="seiriAdvance()"><kbd>5</kbd> あとで</button>`
+      +(rec?`<span style="font-size:12px;color:#92400e">提案：<b>${escHtml(rec.kind)}</b>（${escHtml(rec.why)}）　<kbd>Enter</kbd>で提案どおりに決める</span>`:'<span class="muted" style="font-size:12px">提案はありません（内容を見て決めてください）</span>');
+  }
+  ft.innerHTML=nav+'<span style="flex:1;min-width:10px"></span>'+acts+`<span class="muted" style="font-size:11px;width:100%">キー操作：<kbd>←</kbd><kbd>→</kbd> 前後／<kbd>1</kbd>〜<kbd>5</kbd> 決める／<kbd>Esc</kbd> 閉じる。決めた内容は自動で保存の下書きに入ります（右上の「💾 保存(JSON)」で保存）</span>`;
+  if(SR.q)seiriQuery(SR.q);
+}
+function shGet(s,f){if(f==='pdcaKubun')return seiriKubun(s,SH.sheet);if(f==='tsunagari')return seiriLink(s,SH.sheet);const m=f.match(/^k(\d)\.(\w+)$/);if(m){const k=shKsets(s)[+m[1]];return k&&k[m[2]]!=null?String(k[m[2]]):'';}return s[f]==null?'':String(s[f]);}
 function shSetRaw(s,f,v){
   v=(v===''||v==null)?null:v;
   const m=f.match(/^k(\d)\.(\w+)$/);
@@ -999,14 +1299,16 @@ function shCellHtml(s,c,ci,ri){
   if(c.t==='url'&&d){const u=safeUrl(d);if(u)inner=`<a class="sh-link" href="${escHtml(u)}" target="_blank" rel="noopener" onmousedown="event.stopPropagation()">${escHtml(d)}</a>`;}
   /* 候補で「根拠」が空、または「根拠の強さ」が弱い → 黄色で目立たせる */
   const warn=(c.f==='evidence'&&s.status==='候補'&&!String(s.evidence||'').trim())||(c.f==='evidenceLevel'&&String(s.evidenceLevel||'').startsWith('弱い'));
-  return `<td class="${ci===0?'c0':''}${c.ro?' ro':''}${warn?' warn':''}${s.deleteFlag?' del':''}" data-r="${ri}" data-c="${ci}"${d.length>8?` title="${escHtml(d)}"`:''}>${inner}</td>`;
+  const kb=c.f==='pdcaKubun'?SEIRI_KB.indexOf(d):-1;
+  return `<td class="${ci===0?'c0':''}${c.ro?' ro':''}${kb>=0?' kb-'+kb:''}${warn?' warn':''}${s.deleteFlag?' del':''}" data-r="${ri}" data-c="${ci}"${d.length>8?` title="${escHtml(d)}"`:''}>${inner}</td>`;
 }
 function renderShisakuSheet(keepRows){
   if(!SH.inited)shInit();
   if(!SH.sheet)SH.sheet=SHEET_BIZ.includes(ST.biz)?ST.biz:'UN';
   if(SHEET_BIZ.includes(ST.biz)&&ST.biz!==SH.sheet){SH.sheet=ST.biz;SH.r=SH.c=SH.er=SH.ec=0;}
   if(SH.editing)shCommit();
-  shCloseDd();
+  candNoMigrate();
+  shCloseDd();seiriReset();
   ensureShisakuMasters();
   SH.cols=shCols(SH.sheet);
   if(!keepRows)shBuildRows();
@@ -1115,7 +1417,7 @@ function shRefreshCell(s,c){
   const ri=SH.rows.indexOf(s),ci=SH.cols.indexOf(c);if(ri<0||ci<0)return;
   const el=shCell(ri,ci);if(!el)return;
   const tmp=document.createElement('table');tmp.innerHTML='<tbody><tr>'+shCellHtml(s,c,ci,ri)+'</tr></tbody>';
-  const nt=tmp.rows[0].cells[0];el.innerHTML=nt.innerHTML;el.classList.toggle('warn',nt.classList.contains('warn'));if(nt.title)el.title=nt.title;else el.removeAttribute('title');
+  const nt=tmp.rows[0].cells[0];el.innerHTML=nt.innerHTML;el.classList.toggle('warn',nt.classList.contains('warn'));[...el.classList].filter(x=>x.startsWith('kb-')).forEach(x=>el.classList.remove(x));nt.classList.forEach(x=>{if(x.startsWith('kb-'))el.classList.add(x);});if(nt.title)el.title=nt.title;else el.removeAttribute('title');
 }
 /* changes:[{s,c,v}]。opts.fromPanel=true のときは詳細パネルを描き直さない（入力中のフォーカスを保つ） */
 function shApply(changes,opts){
@@ -1130,7 +1432,13 @@ function shApply(changes,opts){
     }
     shSetRaw(ch.s,ch.c.f,nv);ch.s.updatedAt=now;
     batch.push({s:ch.s,f:ch.c.f,o:ov,n:nv});shRefreshCell(ch.s,ch.c);
+    /* 元施策：D列（関連施策No.）と「元施策No」は同じ内容にそろえる（Excel出力のD列にそのまま書き出すため） */
+    if(ch.c.f==='kanren'||ch.c.f==='parentNo'){
+      const of=ch.c.f==='kanren'?'parentNo':'kanren',ov2=ch.s[of]==null?'':String(ch.s[of]);
+      if(ov2!==nv){shSetRaw(ch.s,of,nv);batch.push({s:ch.s,f:of,o:ov2,n:nv});const oc=shColBy(of);if(oc)shRefreshCell(ch.s,oc);}
+    }
   }
+  if(batch.some(b=>SEIRI_FIELDS.includes(b.f)))seiriRefreshCells();
   if(blocked)toast('グレーの列は直接入力できません（自動列は機械が入力／採否は詳細パネルのボタンで操作します）');
   if(!batch.length)return 0;
   SH.undo.push(batch);if(SH.undo.length>300)SH.undo.shift();SH.redo=[];
@@ -1150,6 +1458,7 @@ function shUndo(redo){
     const c=SH.cols.find(cc=>cc.f===x.f);if(c)shRefreshCell(x.s,c);
   }
   to.push(b);markUnsaved();
+  if(b.some(x=>SEIRI_FIELDS.includes(x.f)))seiriRefreshCells();
   if(structural||b.some(x=>x.f==='adopt'))renderShisakuSheet();
   else{const first=b[0];const ri=SH.rows.indexOf(first.s),ci=SH.cols.findIndex(cc=>cc.f===first.f);if(ri>=0&&ci>=0){shSelect(ri,ci);shEnsureVisible(ri,ci);}else shPaintSel();SH.panelRow=null;if(SH.panel)shRenderPanel();}
   toast(redo?'やり直しました':'元に戻しました');
@@ -1265,8 +1574,12 @@ function shAddRow(){
    PDCA記録の「新規作成」・「＋候補を追加」・「次サイクルの候補」から使う（将来のバッチ／AI分析の取込も同じ項目を使う） */
 function shNewCandidate(biz,o){
   const d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  const s=Object.assign({no:nextShisakuNo(biz),source:'app',status:'候補',proposedFrom:'手動',proposedDate:today,updatedAt:d.toISOString()},o||{});
-  DATA.shisaku[biz]=DATA.shisaku[biz]||[];DATA.shisaku[biz].push(s);
+  /* 候補には施策Noを付けない（採用したときに付ける）。見分けは候補ID（originId。手動の候補は MAN-事業-日付-連番） */
+  DATA.shisaku[biz]=DATA.shisaku[biz]||[];
+  const day=today.replace(/-/g,''),pre='MAN-'+biz+'-'+day+'-';
+  const seq=DATA.shisaku[biz].filter(x=>String(x.originId||'').startsWith(pre)).length+1;
+  const s=Object.assign({no:null,originId:pre+String(seq).padStart(2,'0'),source:'app',status:'候補',proposedFrom:'手動',proposedDate:today,updatedAt:d.toISOString()},o||{});
+  DATA.shisaku[biz].push(s);
   SH.undo.push([{type:'add',biz,s}]);SH.redo=[];markUnsaved();
   return s;
 }
@@ -1281,13 +1594,22 @@ function shAddCandidateRow(parent){
   if(r>=0){shSelect(r,ci);shEnsureVisible(r,ci);}
   if(!SH.panel)shTogglePanel(true);
   document.getElementById('shEd').focus({preventScroll:true});
-  toast('候補を追加しました：'+SH.sheet+' No.'+s.no+'（「採否待ち」に表示中。施策内容・根拠などを記入してください）');
+  toast('候補を追加しました：'+SH.sheet+' 候補ID '+s.originId+'（「採否待ち」に表示中。施策内容・根拠などを記入してください。施策Noは採用したときに付きます）');
 }
+/* 候補の施策Noは採用したときに付く（採用を取り消して候補に戻しても、付いたNoは残す＝noFixed）。まだ採用していない候補のNoは外す（移行用） */
+function candNoMigrate(){
+  let n=0;
+  for(const b in (DATA.shisaku||{}))(DATA.shisaku[b]||[]).forEach(r=>{
+    if(r.status==='候補'&&!r.noFixed&&!r.adopt&&r.no!=null&&String(r.no).trim()!==''){r.no=null;n++;}
+  });
+  return n;
+}
+function labelOf(s,biz){return (s.no!=null&&String(s.no).trim()!=='')?((biz?biz+' ':'')+'No.'+s.no):((biz?biz+' ':'')+'候補 '+(s.originId||''));}
 /* 詳細パネルからの行の操作（No.が重複していても、選んだ行だけを操作する） */
 function shRowOp(op){
   const s=SH.panelRow||SH.rows[SH.r];if(!s)return;
   const biz=SH.sheet,arr=DATA.shisaku[biz]=DATA.shisaku[biz]||[],now=new Date().toISOString(),lbl=biz+' No.'+(s.no||'-');
-  if(op==='dup'){const copy=Object.assign({},s,{no:nextShisakuNo(biz),source:'app',deleteFlag:false,updatedAt:now,naiyo:(s.naiyo||'')+'（複製）'});if(Array.isArray(s.kpiSets))copy.kpiSets=s.kpiSets.map(k=>Object.assign({},k));arr.push(copy);markUnsaved();renderAll();toast('複製しました：'+biz+' No.'+copy.no);return;}
+  if(op==='dup'){const isC=s.status==='候補';const copy=Object.assign({},s,{no:isC?null:nextShisakuNo(biz),source:'app',deleteFlag:false,updatedAt:now,naiyo:(s.naiyo||'')+'（複製）'});if(isC){copy.originId=(s.originId||'MAN-'+biz)+'-複製'+String(Date.now()).slice(-4);delete copy.candAt;delete copy.noFixed;}if(Array.isArray(s.kpiSets))copy.kpiSets=s.kpiSets.map(k=>Object.assign({},k));arr.push(copy);markUnsaved();renderAll();toast('複製しました：'+labelOf(copy,biz));return;}
   if(op==='del'){if(!confirm(lbl+' を削除候補にしますか？（「削除候補を表示」で確認・復元・完全削除できます）'))return;s.deleteFlag=true;s.updatedAt=now;markUnsaved();renderAll();toast('削除候補にしました');return;}
   if(op==='restore'){s.deleteFlag=false;s.updatedAt=now;markUnsaved();renderAll();toast('復元しました');return;}
   if(op==='purge'){if(!confirm(lbl+' を完全に削除します。元に戻せません。よろしいですか？'))return;const i=arr.indexOf(s);if(i>=0)arr.splice(i,1);SH.panelRow=null;markUnsaved();renderAll();toast('完全に削除しました');return;}
@@ -1326,7 +1648,7 @@ function shRenderPanel(){
     :(s.adopt?`<div style="margin-top:6px"><button class="btn btn-ghost btn-sm" onclick="shAdopt('reset')">採否をやり直す（候補に戻す）</button></div>`:'')}`;
   const pd=(DATA.pdca||[]).filter(x=>x.biz===biz&&String(x.baseNo||'')===no);
   const type=s.shisakuType||'';
-  p.innerHTML=`<div class="sh-ptitle">${escHtml(biz)} No.${escHtml(no||'-')}${s.deleteFlag?'<span class="pill pill-stop">削除候補</span>':''}<span style="margin-left:auto;cursor:pointer;color:var(--muted)" onclick="shTogglePanel(false)" title="閉じる">✕</span></div>
+  p.innerHTML=`<div class="sh-ptitle">${escHtml(no?(biz+' No.'+no):(biz+' 候補 '+(s.originId||'')))}${s.deleteFlag?'<span class="pill pill-stop">削除候補</span>':''}<span style="margin-left:auto;cursor:pointer;color:var(--muted)" onclick="shTogglePanel(false)" title="閉じる">✕</span></div>
     <div class="muted" style="font-size:11px;margin:2px 0 6px">${escHtml(trunc(s.naiyo||s.mokuteki||'',60))}</div>
     ${isCand?adoptHtml:''}
     <div class="sh-psec" style="background:#e0e7ff">PDCA（Check・Act）</div>
@@ -1334,7 +1656,9 @@ function shRenderPanel(){
     ${pd.length?pd.map(x=>`<div class="sh-pdca"><b>${escHtml(x.date||'')}</b>　判定：${escHtml(x.judge||'—')}　期限：${escHtml(x.due||'—')}<br>結果：${escHtml(trunc(x.result||'—',60))}<br>次の一手：${escHtml(trunc(x.act||'—',60))}<div style="text-align:right"><button class="btn btn-ghost btn-sm" onclick="editPdca('${escHtml(String(x.id)).replace(/'/g,"\\'")}')">開く・編集</button></div></div>`).join(''):'<div class="muted" style="font-size:11px;margin:6px 0">この施策のPDCA記録はまだありません</div>'}
     <button class="btn btn-ghost btn-sm" onclick="openPdcaFrom('${biz}','${qno}')">＋この施策のPDCAを記録</button>
     <button class="btn btn-ghost btn-sm" onclick="shAddCandidateRow(SH.panelRow)" title="この施策を親とする候補の行を、シートの最終行に追加します">＋次サイクルの候補を追加</button>
-    ${grpF('PDCAの記入項目（アプリで追加）','#C7D2FE',c=>c.isNew&&c.grp!=='adopt'&&c.f!=='shisakuType')}
+    ${grpF('PDCAの記入項目（アプリで追加）','#C7D2FE',c=>c.isNew&&c.grp!=='adopt'&&c.grp!=='seiri'&&c.f!=='shisakuType')}
+    ${grpF('PDCA整理（元施策・終わり方）','#BBF7D0',c=>c.grp==='seiri')}
+    <div class="muted" style="font-size:11px;margin:2px 0 6px">元施策は「元施策No」に「,」区切りで複数入れます（D列の「関連施策No.」にも同じ内容が入ります）。区分は、終わり方とつながりから自動で決まります。</div>
     ${isCand?'':adoptHtml}
     ${grp('P/A（計画）',SH_C.pa,0,3)}${grp('D（実行）',SH_C.d,4,16)}${grp('C（検証）',SH_C.c,17,shBaseCount()-1)}
     <div class="sh-psec" style="background:#f1f5f9">操作</div>
@@ -1364,8 +1688,12 @@ function shAdopt(kind){
   const d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const stMap={'採用':'未着手','非採用':'完了','保留':'候補'};
   const v=reset?{adopt:'',adoptReason:'',adoptDate:'',adoptBy:'',status:'候補'}:{adopt:kind,adoptReason:reason,adoptDate:today,adoptBy:by,status:stMap[kind]};
+  /* 施策Noは採用したときに付ける。いったん付いたNoは、候補に戻しても残す（Excelへ転記済みの場合に備える）。非採用は候補IDのまま（Noなし） */
+  let newNo=null;
+  if(kind==='採用'&&(s.no==null||String(s.no).trim()==='')){newNo=nextShisakuNo(SH.sheet);v.no=newNo;}
   shApply(Object.keys(v).map(f=>({s,c:shColBy(f),v:v[f]})),{force:true,fromPanel:true});
-  toast(reset?'候補に戻しました':kind==='採用'?'採用しました（状態：未着手）':kind==='非採用'?'非採用にしました（記録を残して状態：完了）':'保留にしました（採否待ちに残ります）');
+  if(kind==='採用')s.noFixed=true;
+  toast(reset?'候補に戻しました（付いた施策Noは残ります）':kind==='採用'?'採用しました（状態：未着手'+(newNo?'／施策No.'+newNo:'')+'）':kind==='非採用'?'非採用にしました（記録を残して状態：完了）':'保留にしました（採否待ちに残ります）');
   renderShisakuSheet();
 }
 function shTogglePending(){if(SH.editing)shCommit();SH.pending=!SH.pending;SH.r=SH.c=SH.er=SH.ec=0;renderShisakuSheet();}
@@ -1719,7 +2047,7 @@ function mergeShisakuImport(biz,importedRecs){
   return conflicts;
 }
 /* Excelにない、アプリだけで持つ項目（Excel版で置き換えても消さない） */
-const SHISAKU_APP_ONLY_KEYS=['shisakuType','originId','targetUrl','verifyKind','baseVal','verifyVal','verifyDate','judge','nextAct','cycleNo','parentNo','proposedFrom','proposedDate','evidence','evidenceLevel','adopt','adoptReason','adoptDate','adoptBy','candAt','candVer'];
+const SHISAKU_APP_ONLY_KEYS=['shisakuType','originId','targetUrl','verifyKind','baseVal','verifyVal','verifyDate','judge','nextAct','cycleNo','parentNo','proposedFrom','proposedDate','evidence','evidenceLevel','adopt','adoptReason','adoptDate','adoptBy','candAt','candVer','endKind','tsunagiChk','noFixed'];
 function shisakuAppOnly(rec){const o={};if(rec)SHISAKU_APP_ONLY_KEYS.forEach(k=>{if(rec[k]!=null)o[k]=rec[k];});return o;}
 let PENDING_CONFLICTS=[];
 function kpiSetsKey(rec){const a=(rec.kpiSets||[]).map(x=>[x.kpi||null,x.goal||null,x.actual||null,x.actualExtra||null]);while(a.length&&a[a.length-1].every(v=>v==null))a.pop();return JSON.stringify(a);}
@@ -1862,6 +2190,7 @@ document.getElementById('fJson').addEventListener('change',function(e){const f=e
 function roiToAppActuals(roiAct){const out={};for(const b in roiAct){out[b]={};for(const m in roiAct[b]){const r=roiAct[b][m]||{};const mbc=r.mql_by_channel||{};let mql=0,has=false;for(const k in mbc){mql+=(mbc[k]||0);has=true;}out[b][m]={session:(r.sessions!=null?r.sessions:0),cv:(r.cv!=null?r.cv:0),mql:(has?mql:(r.cv!=null?r.cv:0)),sal:(r.sal!=null?r.sal:0),sql:(r.sql!=null?r.sql:0),jucyu:(r.jucyu!=null?r.jucyu:0),cost:((r.cost_items||[]).reduce((a,x)=>a+(x||0),0)),content:(r.content_count!=null?r.content_count:0)};}}return out;}
 /* ===== EXPORT ===== */
 async function exportJSON(){
+  candNoMigrate();
   DATA.savedAt=new Date().toISOString();
   const jsonStr=JSON.stringify(DATA);
   // 既定の保存先＝選択フォルダ配下の data/kpi_pdca_data.json（最新の正データを上書き）
@@ -1988,7 +2317,8 @@ let CAND_LOADING=false,CAND_ARMED=false,CAND_LAST='',CAND_MISSING=false;
 async function getCandDir(h){try{const d=await h.getDirectoryHandle('data');return await d.getDirectoryHandle('candidates');}catch(e){return null;}}
 function candToRow(biz,c,ver){
   const now=new Date().toISOString();
-  const s={no:nextShisakuNo(biz),source:'app',status:'候補',updatedAt:now,candAt:now,candVer:ver||''};
+  /* 候補には施策Noを付けない（採用したときに付ける。2026-11-26 決定）。見分けは候補ID（originId） */
+  const s={no:null,source:'app',status:'候補',updatedAt:now,candAt:now,candVer:ver||''};
   CAND_FIELDS.forEach(k=>{const v=c[k];if(v!=null&&String(v).trim()!=='')s[k]=String(v);});
   if(!s.proposedFrom)s.proposedFrom='AI分析';
   return s;
@@ -2028,7 +2358,8 @@ function mergeCandidateDocs(docs){
       if(r.originId&&/^AI-/.test(r.originId)&&!loaded[biz].has(r.originId)&&candUntouched(r)){r.deleteFlag=true;r.updatedAt=new Date().toISOString();removed++;}
     });
   }
-  if(added||refreshed||removed){markUnsaved();try{renderAll();}catch(e){}}
+  const cleared=candNoMigrate();
+  if(added||refreshed||removed||cleared){markUnsaved();try{renderAll();}catch(e){}}
   return {added,dup,bad,refreshed,removed,files:docs.length,byBiz};
 }
 /* 方法1（標準）：HTMLと同じ場所の data/candidates/candidates.js（全候補ファイルをまとめた索引）を <script> で読む。
@@ -2255,6 +2586,8 @@ function runExport(){const biz=[...document.querySelectorAll('#dlBiz input:check
     for(let i=1;i<=maxSets;i++)head.push('KPI'+i,'目標'+i,'実績'+i);
     const aoa=[head];const bkRows=[];
     biz.forEach(b=>(DATA.shisaku[b]||[]).forEach(s=>{
+      /* 施策Noのない行（採用前の候補・非採用の記録）は、施策管理表の形では出さない（Noは採用したときに付く） */
+      if(s.status==='候補'||s.no==null||String(s.no).trim()==='')return;
       const row=[b,s.no,s.daibunrui,s.mokuteki,s.kanren,s.method,s.cat,s.naiyo,s.tanto,s.jireiCompany,s.backlog,s.priority,s.status,s.startDate,s.release,s.check];
       const sets=s.kpiSets&&s.kpiSets.length?s.kpiSets:[{kpi:s.kpi,goal:s.goal,actual:s.actual}];
       for(let i=0;i<maxSets;i++){const k=sets[i]||{};row.push(k.kpi||'',k.goal||'',k.actual||'');}

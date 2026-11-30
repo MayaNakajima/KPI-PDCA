@@ -1,7 +1,7 @@
 {
  "schemaVersion": "0.1",
  "kind": "candidates",
- "generatedAt": "2026-11-25T19:52:21+09:00",
+ "generatedAt": "2026-11-26T19:31:00+09:00",
  "generatedBy": "AI分析（Claude Code。中島さんが実行）",
  "biz": "MED",
  "source": "ai_analysis/input/MED_AI分析用集計表_2026-11-25.xlsx",
@@ -23,7 +23,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "69,213",
+   "kanren": "69,213",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-A02",
@@ -41,7 +44,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "136",
+   "kanren": "136",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-A03",
@@ -59,7 +65,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "218",
+   "kanren": "218",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-A04",
@@ -77,7 +86,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "221,222",
+   "kanren": "221,222",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-A05",
@@ -95,16 +107,16 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "167",
+   "kanren": "167",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-A06",
    "cls": "A整理",
    "proposedFrom": "月次レポート",
    "kind": "次サイクル",
-   "parentNo": "149",
-   "cycleNo": "2",
-   "kanren": "149",
    "shisakuType": "継続改善型",
    "daibunrui": "ナーチャリング",
    "method": "リードナーチャリング > ステップメール配信",
@@ -117,16 +129,16 @@
    "verifyKind": "メールクリック率 (Email CTR)・問合せCTAのクリック数",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "149,145,146,147,148",
+   "kanren": "149,145,146,147,148",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-A07",
    "cls": "A整理",
    "proposedFrom": "月次レポート",
    "kind": "次サイクル",
-   "parentNo": "151",
-   "cycleNo": "2",
-   "kanren": "151",
    "shisakuType": "継続改善型",
    "daibunrui": "ナーチャリング",
    "method": "オンラインリード獲得 > ホワイトペーパー作成",
@@ -139,7 +151,10 @@
    "verifyKind": "ホワイトペーパーDL数・DL者のSQL化率",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "151",
+   "kanren": "151",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-A08",
@@ -157,7 +172,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "153",
+   "kanren": "153",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-A09",
@@ -229,7 +247,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "122",
+   "kanren": "122",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-G04",
@@ -247,7 +268,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "114",
+   "kanren": "114",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-G05",
@@ -283,7 +307,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "218",
+   "kanren": "218",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-G07",
@@ -319,7 +346,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "70",
+   "kanren": "70",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-B02",
@@ -355,7 +385,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "11,10",
+   "kanren": "11,10",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-B04",
@@ -373,7 +406,10 @@
    "kind": "新規",
    "proposedDate": "2026-11-25",
    "tanto": "",
-   "biz": "MED"
+   "biz": "MED",
+   "parentNo": "149,150",
+   "kanren": "149,150",
+   "cycleNo": "2"
   },
   {
    "originId": "AI-MED-20261125-B05",
@@ -465,5 +501,13 @@
    "tanto": "",
    "biz": "MED"
   }
- ]
+ ],
+ "parentLinks": {
+  "appliedAt": "2026-11-26T19:31:00+09:00",
+  "levels": [
+   "強",
+   "中"
+  ],
+  "source": "ai_analysis/parent_links/proposals_MED.json"
+ }
 }
