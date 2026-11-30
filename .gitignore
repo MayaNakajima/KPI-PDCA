@@ -33,3 +33,6 @@ __pycache__/
 data/kpi_pdca_data.json
 # コラム・事例のURL・KW対応表（ai_analysis/build_content_map.py が作る。施策データから作るのでgitに置かない）
 data/content_map/
+
+# KPI確認用の作業ファイル（個人情報なしだが、リポジトリには置かない）
+data/kpi_review/
