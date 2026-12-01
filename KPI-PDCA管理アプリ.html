@@ -964,10 +964,21 @@ const SH_BASE=[
  ['S','KPI','k0.kpi','list'],['T','目標','k0.goal','text'],['U','実績','k0.actual','text'],
  ['V','KPI','k1.kpi','list'],['W','目標','k1.goal','text'],['X','実績','k1.actual','text'],
  ['Y','KPI','k2.kpi','list'],['Z','目標','k2.goal','text'],['AA','実績','k2.actual','text']];
-const SH_EXTRA={UN:[],
- SCH:[['AB','KPI','k3.kpi','list'],['AC','実績','k3.actual','text']],
- MED:[['AB','KPI','k3.kpi','list'],['AC','実績','k3.actual','text']],
- IS:[['AB','実績','k2.actualExtra','text'],['AC','KPI','k3.kpi','list'],['AD','実績','k3.actual','text']]};
+/* KPI欄を8組（①〜⑧）にする（2026-12-01 部内決定：アプリのシートだけに足す。Excelには部内で同じ列を手で足す）。
+   ・コラムの検証期間【1】＝①〜③、【2】＝④〜⑧（指標が5つ）。実績事例は①〜③、WPは①〜②、メルマガは①〜③ を使う。
+   ・④〜⑧は「KPI④｜目標④｜実績④」の順で、UN・SCH・MEDは AB〜AP、IS は ISだけ AB に「実績（③の追加分）」があるので AC〜AQ。
+   ・④の「目標④」は、これまで無かった列（SCH・MED・IS）。UN は④の3列とも新しい。
+   ・見出しの文字（KPI④／目標④／実績④…）は、取込のとき「KPI・目標・実績」を含む名前として読まれる。Excelにも同じ名前で足す。 */
+const SH_KMARK='①②③④⑤⑥⑦⑧';
+function shKsetCols(first,from,to){
+  const out=[];let ci=first;
+  for(let k=from;k<=to;k++){const m=SH_KMARK[k];out.push([shLetter(ci++),'KPI'+m,'k'+k+'.kpi','list'],[shLetter(ci++),'目標'+m,'k'+k+'.goal','text'],[shLetter(ci++),'実績'+m,'k'+k+'.actual','text']);}
+  return out;
+}
+const SH_EXTRA={UN:shKsetCols(27,3,7),
+ SCH:shKsetCols(27,3,7),
+ MED:shKsetCols(27,3,7),
+ IS:[['AB','実績','k2.actualExtra','text']].concat(shKsetCols(28,3,7))};
 /* 列幅（Excelの列幅＝文字数。運用中の施策管理表.xlsx（Box【外部】マーケティング本部）から取得 2026-11-25） */
 const SH_W={
  UN:[6.43,8.43,23.29,9.29,20.29,14.43,7.43,8.43,7.43,8.43,62.71,10.86,21.14,11.86,9.57,12.71,12.71,12.71,10.71,23.43,23.43,10.71,23.43,23.43,10.71,23.43,23.43],
@@ -976,6 +987,10 @@ const SH_W={
  IS:[8.29,8.29,30.71,8.71,20.71,8.43,7.86,8.43,8.43,8.43,35.43,10.71,14.29,12,12.29,13.57,11.57,12.71,10.86,21.29,21.29,10.86,21.29,21.29,10.86,21.29,21.29,32.14,10.71,30.71]};
 /* SC（スペースクリエイト）：施策管理表.xlsx にシートが無いため、AI分析の候補の置き場として5つ目のシートを加える（2026-11-25 承認）。
    上の事業タブにある「SC（準備中）」と連動する。列はISと同じ。Excel取込・Excel出力の対象外（BIZ4 には含めない）。採用した候補は未着手としてこのシートに残る */
+/* 追加したKPI④〜⑧（各「KPI｜目標｜実績」）の列幅。UN・SCH・MED は27列目まで、IS は28列目（AB「実績」）までが元のExcelの列 */
+(function(){const rep=n=>{const a=[];for(let i=0;i<n;i++)a.push(10.71,23.43,23.43);return a;};
+  ['UN','SCH','MED'].forEach(b=>{SH_W[b]=SH_W[b].slice(0,27).concat(rep(5));});
+  SH_W.IS=SH_W.IS.slice(0,28).concat(rep(5));})();
 const SHEET_BIZ=BIZ4.concat(['SC']);
 SH_EXTRA.SC=SH_EXTRA.IS;SH_W.SC=SH_W.IS;
 /* 見出しの色（施策管理表.xlsx のテーマ色から算出） */
@@ -2103,6 +2118,16 @@ function shisakuContentEqual(a,b){
   for(const k of SHISAKU_MERGE_KEYS)if((a[k]||null)!==(b[k]||null))return false;
   return kpiSetsKey(a)===kpiSetsKey(b);
 }
+/* Excelに無い KPI の組（Excel側の列数より後ろ＝アプリだけに足した④〜⑧）は、アプリの値を残す。Excelに同じ列が足されたあとは、Excelの値が優先される */
+function shisakuKeepTail(imp,cur){
+  const n=imp._xlSets,out=Object.assign({},imp);delete out._xlSets;
+  if(n==null||!cur)return out;
+  const tail=(cur.kpiSets||[]).slice(n);
+  if(!tail.some(shKsetHas))return out;
+  const base=(out.kpiSets||[]).slice();while(base.length<n)base.push({kpi:null,goal:null,actual:null});
+  out.kpiSets=base.concat(tail);
+  return out;
+}
 function mergeShisakuImport(biz,importedRecs){
   DATA.shisaku[biz]=DATA.shisaku[biz]||[];
   const current=DATA.shisaku[biz];
@@ -2112,9 +2137,10 @@ function mergeShisakuImport(biz,importedRecs){
   const curKeys=occKeys(current),impKeys=occKeys(importedRecs);
   const curByNo=new Map(current.map((s,i)=>[curKeys[i],s]));
   const result=[];const conflicts=[];const seen=new Set();
-  importedRecs.forEach((imp,ii)=>{
+  importedRecs.forEach((imp0,ii)=>{
     const key=impKeys[ii];seen.add(key);
     const cur=curByNo.get(key);
+    const imp=shisakuKeepTail(imp0,cur);
     if(!cur){result.push(Object.assign({},imp,{source:'excel'}));return;}
     if(shisakuContentEqual(cur,imp)){result.push(cur);return;}
     const appEditedSinceImport=cur.source==='app'||(cur.updatedAt&&(!lastImportAt||cur.updatedAt>lastImportAt));
@@ -2227,7 +2253,8 @@ document.getElementById('fShisaku').addEventListener('change',function(e){const 
         columnNo:clean(r[6]),mailNo:clean(r[7]),wpNo:clean(r[8]),jireiCompany:clean(r[9]),naiyo,tanto:clean(r[11]),
         backlog:clean(r[12]),priority:clean(r[13]),status:clean(r[14]),startDate:dstr(r[15]),release:dstr(r[16]),check:dstr(r[17]),
         kpiSets,kpi:kpiSets[0]?kpiSets[0].kpi:null,goal:kpiSets[0]?kpiSets[0].goal:null,actual:kpiSets[0]?kpiSets[0].actual:null,
-        source:'excel',updatedAt:new Date().toISOString()
+        source:'excel',updatedAt:new Date().toISOString(),
+        _xlSets:groups.length   /* Excelにある KPI の組の数。これより後ろの組（アプリだけに足した④〜⑧）は、取込で消さない */
       });
     }
     tot+=recs.length;importedBiz.push(sn);
