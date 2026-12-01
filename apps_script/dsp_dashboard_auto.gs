@@ -864,3 +864,153 @@ function debug_pageQuery(){
   pqLog_('確認終了');
 }
 // ▲▲▲ ページ別の検索語の追加 ここまで ▲▲▲
+
+// ▼▼▼ ページ×設計KW の合致チェック用の追加（2026-12）▼▼▼
+/**
+ * 役割：設計KW（施策開始時に「この語で見つけてほしい」と決めた狙いのKW）が入っているコラムについて、
+ *       Search Console の「そのページの検索語」を【全部】取って、ドライブに gsc_page_kw_<事業>.json を出力する。
+ *       （上のページ別の検索語は上位30件で切っているため、設計KWが30位より下だと「表示ゼロ」と取り違える。それを防ぐ）
+ *   ・対象ページは下の PAGEKW_TARGETS（ファイルの一番下。Python の make_pagekw_targets.py が、対応表Excelから作り直す）
+ *   ・期間は2つ：all＝GSCに残っている全期間（CONFIG.gscLookbackDays 日）／recent＝直近 PAGEKW_CONFIG.recentDays 日
+ *   ・設計KWとの照合（表記ゆれの吸収・判定）は取得後に手元の Python で行う。ここでは検索語・クリック数・表示回数・平均順位をそのまま出す
+ *   ・Search Console は、ごく少ない検索語を匿名化して返さない。ここに出てこない＝表示ゼロとは限らない（「ほぼ表示なし」として扱う）
+ * 使い方：まず debug_pageKw（数秒。UNの1ページだけ・ファイルは作らない）→ 事業ごとに run_pageKw_UN / _SCH / _MED / _IS を1つずつ手動で実行。
+ *        出力された gsc_page_kw_*.json を 00_data に置く。進み具合は「実行ログ」に出る。
+ * 出力の形：{type:'gsc_page_kw', generated, partial, params, sites:{<ドメイン>:{pages:{<URL>:{all:{start,end,truncated,rows:[[検索語,クリック,表示,順位],...]}, recent:{...}}}}}}
+ */
+var PAGEKW_CONFIG = {
+  recentDays: 90,        // 「直近」の日数
+  rowLimit: 25000,       // 1回の取得件数（Search Console の上限）
+  maxPages: 2,           // 続きを取る回数の上限（1ページの検索語が rowLimit × maxPages 行を超えることはまず無い）
+  maxSeconds: 240,       // 実行時間の上限（Apps Script は6分で強制終了されるため、手前で止める）
+  sites: { UN:'uniform.onward-cd.co.jp', SCH:'school.onward-cd.co.jp', MED:'medical.onward-cd.co.jp', IS:'solution.onward-cd.co.jp' }
+};
+
+/** 1つのページ×1つの期間の検索語を全部取得。戻り値：{rows:[[検索語,クリック,表示,順位]...], truncated} */
+function fetchPageKw_(siteUrl, pageUrl, start, end, deadline){
+  var base = 'https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(siteUrl)+'/searchAnalytics/query';
+  var out = [], startRow = 0, truncated = false;
+  for (var pg=0; pg<PAGEKW_CONFIG.maxPages; pg++){
+    if (deadline && new Date().getTime() > deadline){ truncated = true; break; }
+    var res = UrlFetchApp.fetch(base, {
+      method:'post', contentType:'application/json',
+      headers:{ Authorization:'Bearer '+ScriptApp.getOAuthToken() },
+      payload: JSON.stringify({
+        startDate:start, endDate:end, dimensions:['query'],
+        dimensionFilterGroups:[{ filters:[{ dimension:'page', operator:'equals', expression:pageUrl }] }],
+        rowLimit:PAGEKW_CONFIG.rowLimit, startRow:startRow
+      }),
+      muteHttpExceptions:true
+    });
+    var code = res.getResponseCode();
+    if (code!==200) throw new Error('GSC '+code+': '+res.getContentText().slice(0,200));
+    var rows = JSON.parse(res.getContentText()).rows || [];
+    rows.forEach(function(r){ out.push([r.keys[0], r.clicks, r.impressions, Math.round(r.position*10)/10]); });
+    if (rows.length < PAGEKW_CONFIG.rowLimit) break;
+    startRow += rows.length;
+    if (pg === PAGEKW_CONFIG.maxPages-1) truncated = true;
+  }
+  return { rows: out, truncated: truncated };
+}
+
+/** 指定した事業の対象ページを順に取得して、gsc_page_kw_<事業>.json を出力する。10ページごとに保存する（途中で止まっても、ここまでは残る） */
+function buildPageKw_(code){
+  var t0 = new Date().getTime(), deadline = t0 + PAGEKW_CONFIG.maxSeconds*1000;
+  var end = isoToday();
+  var wins = [ { label:'all', start:isoDaysAgo(CONFIG.gscLookbackDays) }, { label:'recent', start:isoDaysAgo(PAGEKW_CONFIG.recentDays) } ];
+  var domain = PAGEKW_CONFIG.sites[code], siteUrl = pqSiteUrl_(domain);
+  var targets = PAGEKW_TARGETS[code] || [];
+  var out = { type:'gsc_page_kw', generated:new Date().toISOString(), partial:false,
+              params:{ end:end, windows:wins, targets:targets.length }, sites:{} };
+  out.sites[domain] = { pages:{} };
+  var fileName = 'gsc_page_kw_'+code+'.json';
+  pqLog_('開始：'+code+'（'+domain+'）対象ページ '+targets.length+' 件 → '+fileName);
+  for (var i=0;i<targets.length;i++){
+    var u = targets[i];
+    if (new Date().getTime() > deadline){ out.partial = true; pqLog_('  時間切れのため、'+(i+1)+' 件目以降は未取得'); break; }
+    var one = {};
+    for (var j=0;j<wins.length;j++){
+      try {
+        var r = fetchPageKw_(siteUrl, u, wins[j].start, end, deadline);
+        one[wins[j].label] = { start:wins[j].start, end:end, truncated:r.truncated, rows:r.rows };
+        if (r.truncated) out.partial = true;
+      } catch(err){ out.partial = true; one[wins[j].label] = { error:String(err) }; pqLog_('  失敗 '+u+' '+wins[j].label+'：'+err); }
+    }
+    out.sites[domain].pages[u] = one;
+    pqLog_('  '+(i+1)+'/'+targets.length+' '+u+'　全期間 '+(one.all&&one.all.rows?one.all.rows.length:'-')+' 語／直近 '+(one.recent&&one.recent.rows?one.recent.rows.length:'-')+' 語');
+    if ((i+1)%10===0) pqSave_(fileName, out);
+  }
+  pqSave_(fileName, out);
+  pqLog_('生成完了：'+fileName+'（'+Math.round((new Date().getTime()-t0)/1000)+' 秒'+(out.partial ? '・一部未取得あり' : '')+'）');
+}
+
+/** 事業ごとに実行（それぞれ gsc_page_kw_UN.json などを出力） */
+function run_pageKw_UN(){ buildPageKw_('UN'); }
+function run_pageKw_SCH(){ buildPageKw_('SCH'); }
+function run_pageKw_MED(){ buildPageKw_('MED'); }
+function run_pageKw_IS(){ buildPageKw_('IS'); }
+
+/** 確認用（数秒で終わる）：UNの最初のページの直近90日の検索語を、上位10件ログに出す。ファイルは作らない */
+function debug_pageKw(){
+  var u = (PAGEKW_TARGETS.UN||[])[0];
+  if (!u){ pqLog_('UN の対象ページがありません（PAGEKW_TARGETS を確認）'); return; }
+  var t0 = new Date().getTime();
+  var r = fetchPageKw_(pqSiteUrl_(PAGEKW_CONFIG.sites.UN), u, isoDaysAgo(PAGEKW_CONFIG.recentDays), isoToday(), t0+60000);
+  r.rows.sort(function(a,b){ return (b[1]-a[1]) || (b[2]-a[2]); });
+  pqLog_(u+'：'+r.rows.length+' 語（'+((new Date().getTime()-t0)/1000).toFixed(1)+' 秒）');
+  r.rows.slice(0,10).forEach(function(x){ pqLog_('  「'+x[0]+'」 クリック'+x[1]+' 表示'+x[2]+' 順位'+x[3]); });
+}
+
+// ▼ PAGEKW_TARGETS ▼（ここは自動で書き換わる。手で直さない：python ai_analysis/make_pagekw_targets.py）
+var PAGEKW_TARGETS = {
+  "UN": [
+   "https://uniform.onward-cd.co.jp/column/cool_work_clothes/",
+   "https://uniform.onward-cd.co.jp/column/stylish_uniform/",
+   "https://uniform.onward-cd.co.jp/column/improving_corporate_image/",
+   "https://uniform.onward-cd.co.jp/column/uniform_selection_point/",
+   "https://uniform.onward-cd.co.jp/column/uniform_color_design/",
+   "https://uniform.onward-cd.co.jp/column/comfortable_uniform/",
+   "https://uniform.onward-cd.co.jp/column/passenger_transport_industry_uniforms/",
+   "https://uniform.onward-cd.co.jp/column/ecovadis_acquisition/",
+   "https://uniform.onward-cd.co.jp/column/women-work-clothes/",
+   "https://uniform.onward-cd.co.jp/column/heat-measures/",
+   "https://uniform.onward-cd.co.jp/column/pmi-inner-branding"
+  ],
+  "SCH": [
+   "https://school.onward-cd.co.jp/column/heat-measures/"
+  ],
+  "MED": [
+   "https://medical.onward-cd.co.jp/column/nurse_motivation_decline/",
+   "https://medical.onward-cd.co.jp/column/trust_relationship/",
+   "https://medical.onward-cd.co.jp/column/demand_white_coats/",
+   "https://medical.onward-cd.co.jp/column/white_coat_size_points/",
+   "https://medical.onward-cd.co.jp/column/proper_washing_white_coats/",
+   "https://medical.onward-cd.co.jp/column/popular_medical_lab_coats/",
+   "https://medical.onward-cd.co.jp/column/nurses_clothes_different_colors/",
+   "https://medical.onward-cd.co.jp/column/measures_to_prevent_see_through/",
+   "https://medical.onward-cd.co.jp/column/nursing_work_style_reform/",
+   "https://medical.onward-cd.co.jp/column/ecovadis/",
+   "https://medical.onward-cd.co.jp/column/optimize/",
+   "https://medical.onward-cd.co.jp/column/medical-wear-reform-turnover-data/",
+   "https://medical.onward-cd.co.jp/column/cool-scrub/",
+   "https://medical.onward-cd.co.jp/column/hospital-employee-turnover-rate/",
+   "https://medical.onward-cd.co.jp/column/hospital-branding/",
+   "https://medical.onward-cd.co.jp/column/raffiria-recommended-wear/",
+   "https://medical.onward-cd.co.jp/column/raffiria-recommended-scrub-pants/",
+   "https://medical.onward-cd.co.jp/column/long-lasting-scrub/",
+   "https://medical.onward-cd.co.jp/column/stable-supply-of-medical-uniforms/"
+  ],
+  "IS": [
+   "https://solution.onward-cd.co.jp/column/success_stories_by_industry",
+   "https://solution.onward-cd.co.jp/column/results_promotional_tools/",
+   "https://solution.onward-cd.co.jp/column/novelty-planning-guide",
+   "https://solution.onward-cd.co.jp/column/ux-redesign",
+   "https://solution.onward-cd.co.jp/column/coffret/",
+   "https://solution.onward-cd.co.jp/column/ecovadis_acquisition/",
+   "https://solution.onward-cd.co.jp/column/practical_knowledge_for_enterprise_companies/",
+   "https://solution.onward-cd.co.jp/column/brand-experience-store-design/",
+   "https://solution.onward-cd.co.jp/column/novelty-design"
+  ]
+};
+// ▲ PAGEKW_TARGETS ▲
+// ▲▲▲ ページ×設計KW の合致チェック用の追加 ここまで ▲▲▲
