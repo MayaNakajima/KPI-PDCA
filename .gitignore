@@ -36,3 +36,6 @@ data/content_map/
 
 # KPI確認用の作業ファイル（個人情報なしだが、リポジトリには置かない）
 data/kpi_review/
+
+# APIキー等の秘密情報（絶対にコミットしない）
+keys/
