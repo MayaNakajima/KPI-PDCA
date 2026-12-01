@@ -487,7 +487,7 @@ const SHISAKU_MASTERS_SEED={
  status:['未着手','検討中','進行中','レビュー中','完了','検証中','保留','中止','遅延','候補'],
  cat:['メルマガ','コラム','実績事例','お知らせ','サイト改善','WP','リスティング','DSP','動画','複合','リアルイベント','分析','LP'],
  method:['オンラインリード獲得 > SEO','オンラインリード獲得 > Webサイト／LP改善','オンラインリード獲得 > CVポイント見直し','オンラインリード獲得 > CV導線見直し','オンラインリード獲得 > KV（キービジュアル）改善','オンラインリード獲得 > キャッチコピー改善','オンラインリード獲得 > 事例追加','オンラインリード獲得 > EFO（入力フォーム最適化）','オンラインリード獲得 > チャットツール導入','オンラインリード獲得 > 動画コンテンツ制作','オンラインリード獲得 > ホワイトペーパー作成','広告出稿 > リスティング広告','広告出稿 > ディスプレイ広告','広告出稿 > Facebook広告','広告出稿 > Instagram広告','広告出稿 > Twitter広告','SNS運用 > 公式アカウント発信','SNS運用 > 個人アカウント発信','SNS運用 > 代表アカウント発信','SNS運用 > インフルエンサー社員活用','SNS運用 > ブログ執筆','外部メディア活用 > 寄稿記事掲載','外部メディア活用 > 外部メディア広告','外部メディア活用 > 導入事例作成','外部メディア活用 > ホワイトペーパー作成','外部メディア活用 > プレスリリース配信','外部メディア活用 > メールDM（フォームDM）','リードナーチャリング > メルマガ配信','リードナーチャリング > ステップメール配信','リードナーチャリング > セミナー開催','リードナーチャリング > 紙DM送付','リードナーチャリング > リターゲティング広告','リードナーチャリング > MAツール導入','その他','ブランディング・認知向上 > Webサイト・デザイン刷新','ブランディング・認知向上 > ガイドライン策定／訴求・ブランドメッセージ改善','ブランディング・認知向上 > SEO','オンラインリード獲得＞施策設計'],
- kpiItems:['インプレッション数 (Impressions)','クリック数 (Clicks)','クリック率 (CTR)','コンバージョン数 (CV)','コンバージョン率 (CVR)','CPC (Cost per Click)','CPM (Cost per Mille)','CPA (Cost per Acquisition)','CPL (Cost per Lead)','CAC (Customer Acquisition Cost)','ROAS (Return on Ad Spend)','ROMI (Return on Marketing Investment)','オーガニックセッション数','検索順位 (Keyword Ranking)','直帰率 (Bounce Rate)','ページ速度スコア','フォーム完了率','フォーム離脱率','チャットエンゲージメント率','メール開封率 (Open Rate)','メールクリック率 (Email CTR)','メール解除率 (Unsubscribe Rate)','事例クリック率','コラムクリック率','CTAクリック率','MQL数 (Marketing Qualified Leads)','SQL数 (Sales Qualified Leads)','パイプライン金額 (Pipeline Value)','受注率 (Win Rate)','リード to MQL率','セミナー登録数','セミナー参加率','ホワイトペーパーDL数','事例ページ PV','ソーシャルフォロワー数','ソーシャルエンゲージメント率','シェア数／リツイート数','ブログ閲覧数','ブログ購読者数','PR掲載件数 (Pick-ups)','ブランド指名検索数','品質スコア (Quality Score)','フリークエンシー (Ad Frequency)','顧客ライフタイムバリュー (LTV)','総ユーザー数','その他','UU数','90%読了率','問合せ数',
+ kpiItems:['インプレッション数 (Impressions)','クリック数 (Clicks)','クリック率 (CTR)','コンバージョン数 (CV)','コンバージョン率 (CVR)','CPC','CPM (Cost per Mille)','CPA (Cost per Acquisition)','CPL (Cost per Lead)','CAC (Customer Acquisition Cost)','ROAS (Return on Ad Spend)','ROMI (Return on Marketing Investment)','オーガニックセッション数','検索順位 (Keyword Ranking)','直帰率 (Bounce Rate)','ページ速度スコア','フォーム完了率','フォーム離脱率','チャットエンゲージメント率','メール開封率','クリックスルー率','メールクリック率 (Email CTR)','メール解除率 (Unsubscribe Rate)','事例クリック率','コラムクリック率','CTAクリック率','MQL数','SQL数','パイプライン金額 (Pipeline Value)','受注率 (Win Rate)','リード to MQL率','セミナー登録数','セミナー参加率','ホワイトペーパーDL数','事例ページ PV','ソーシャルフォロワー数','ソーシャルエンゲージメント率','シェア数／リツイート数','ブログ閲覧数','ブログ購読者数','PR掲載件数 (Pick-ups)','ブランド指名検索数','品質スコア (Quality Score)','フリークエンシー (Ad Frequency)','顧客ライフタイムバリュー (LTV)','総ユーザー数','その他','UU数','90％読了率','問合せ数',
   /* 2026-11-30 追加：IS の段階名・リスティング用・過去施策のKPI設定ルール用（KPI_ITEMS_ADDED と同じ） */
   'SAL数','SAL②数','SQL①数','SQL②数','SAL→SQL率','インプレッションシェア','SQL化率','セッション数','90%読了数','CTAクリック数','メインKWクリック数','メインKW表示順位','メインKW表示回数']
 };
@@ -498,6 +498,41 @@ function ensureShisakuMasters(){
   /* KPIの候補リストに、2026-11-30 追加分を1回だけ足す（以後に人がマスタから消しても戻さない） */
   if(!DATA.kpiItemsAddedAt){KPI_ITEMS_ADDED.forEach(v=>{if(!DATA.shisakuMasters.kpiItems.includes(v))DATA.shisakuMasters.kpiItems.push(v);});DATA.kpiItemsAddedAt='2026-11-30';}
   if(!DATA.shisakuMasters.status.includes('候補'))DATA.shisakuMasters.status.push('候補');
+  normalizeKpiNames();
+}
+/* ===== KPI指標名の表記ゆれの統一（2026-12-01 部内決定）=====
+   ・空白・全角半角のカッコの違いは無視して照合する。左側以外の名前（例：「クリックスルー率」「CV数（WP/サービス資料DL数）」「UU数」「総ユーザー数」）は変えない。
+   ・施策の指標名（kpiSets・kpi）と候補リスト（マスタ）に、何度実行しても同じ結果になる形で適用する。Excel取込でも、取り込んだ名前を先に統一する（取込のたびに「競合」が出ないように）。 */
+const KPI_NAME_MAP={
+ 'CVR':'コンバージョン率 (CVR)','コンバージョン率(CVR)':'コンバージョン率 (CVR)',
+ 'CV数':'コンバージョン数 (CV)','コンバージョン数(CV)':'コンバージョン数 (CV)',
+ 'CTR':'クリック率 (CTR)','クリック率(CTR)':'クリック率 (CTR)',
+ '90%読了率':'90％読了率',
+ '開封率':'メール開封率','メール開封率(OpenRate)':'メール開封率',
+ 'SQL数(SalesQualifiedLeads)':'SQL数','MQL数(MarketingQualifiedLeads)':'MQL数','CPC(CostperClick)':'CPC'};
+function kpiCanon(v){
+  if(v==null)return v;
+  const raw=String(v),k=raw.replace(/\s+/g,'').replace(/（/g,'(').replace(/）/g,')');
+  return Object.prototype.hasOwnProperty.call(KPI_NAME_MAP,k)?KPI_NAME_MAP[k]:raw;
+}
+function normalizeKpiNames(){
+  if(!DATA)return 0;
+  let n=0;
+  Object.keys(DATA.shisaku||{}).forEach(b=>(DATA.shisaku[b]||[]).forEach(s=>{
+    (s.kpiSets||[]).forEach(k=>{if(k&&k.kpi){const c=kpiCanon(k.kpi);if(c!==k.kpi){k.kpi=c;n++;}}});
+    if(s.kpi){const c=kpiCanon(s.kpi);if(c!==s.kpi)s.kpi=c;}
+  }));
+  const m=DATA.shisakuMasters;
+  if(m&&Array.isArray(m.kpiItems)){
+    const seen=new Set(),out=[];
+    m.kpiItems.forEach(v=>{const c=kpiCanon(v);if(!seen.has(c)){seen.add(c);out.push(c);}});
+    /* 「クリックスルー率」はメルマガで追うため、候補リストに1回だけ足す（以後に人が消しても戻さない） */
+    if(!m.kpiNamesNormalizedAt&&!seen.has('クリックスルー率'))out.push('クリックスルー率');
+    if(out.length!==m.kpiItems.length||out.some((v,i)=>v!==m.kpiItems[i])){m.kpiItems=out;n++;}
+    m.kpiNamesNormalizedAt=m.kpiNamesNormalizedAt||'2026-12-01';   /* 印は候補リストと一緒に保存される */
+  }
+  if(n){try{setTimeout(()=>{const d=document.getElementById('unsavedDot');if(d)d.classList.add('on');},0);}catch(e){}}
+  return n;
 }
 function mergeMasterList(key,vals){
   ensureShisakuMasters();
@@ -2181,7 +2216,7 @@ document.getElementById('fShisaku').addEventListener('change',function(e){const 
       /* KPIセットはExcelの列位置のまま保持する（途中の空セットを詰めない＝シート表示で列がずれない）。
          2つ目の実績列（ISのAB列など）は actualExtra として別に持つ。末尾の空セットだけ取り除く */
       const kpiSets=groups.map(g=>{
-        const o={kpi:g.kpiIdx!=null?clean(r[g.kpiIdx]):null,goal:g.goalIdx!=null?clean(r[g.goalIdx]):null,actual:g.actIdx!=null?clean(r[g.actIdx]):null};
+        const o={kpi:g.kpiIdx!=null?kpiCanon(clean(r[g.kpiIdx])):null,goal:g.goalIdx!=null?clean(r[g.goalIdx]):null,actual:g.actIdx!=null?clean(r[g.actIdx]):null};
         if(g.actExtraIdx!=null){const extra=clean(r[g.actExtraIdx]);if(extra)o.actualExtra=extra;}
         return o;
       });
