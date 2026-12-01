@@ -2118,14 +2118,25 @@ function shisakuContentEqual(a,b){
   for(const k of SHISAKU_MERGE_KEYS)if((a[k]||null)!==(b[k]||null))return false;
   return kpiSetsKey(a)===kpiSetsKey(b);
 }
-/* Excelに無い KPI の組（Excel側の列数より後ろ＝アプリだけに足した④〜⑧）は、アプリの値を残す。Excelに同じ列が足されたあとは、Excelの値が優先される */
+/* KPI欄は、Excelに値を入れる運用が始まるまで「アプリが正本」（2026-12-01 中島さん決定）。取込のとき、次の3つはアプリの値を残す。
+   ① Excelに無い組（Excel側の列数より後ろ＝アプリだけに足した④〜⑧）
+   ② Excelの組がまるごと空で、アプリに値がある組
+   ③ Excelの組に指標名だけが無く、アプリに指標名がある組（指標名は入力済みで、数値はExcelのまま）
+   Excelに同じ値が入ったあとは、Excelの値が優先される（空でなければ、①〜③のどれにも当たらない） */
 function shisakuKeepTail(imp,cur){
   const n=imp._xlSets,out=Object.assign({},imp);delete out._xlSets;
-  if(n==null||!cur)return out;
-  const tail=(cur.kpiSets||[]).slice(n);
-  if(!tail.some(shKsetHas))return out;
-  const base=(out.kpiSets||[]).slice();while(base.length<n)base.push({kpi:null,goal:null,actual:null});
-  out.kpiSets=base.concat(tail);
+  if(!cur)return out;
+  const cs=cur.kpiSets||[],xs=(out.kpiSets||[]).map(k=>k?Object.assign({},k):k);
+  const len=Math.max(n==null?0:n,xs.length);
+  for(let i=0;i<len;i++){
+    const x=xs[i],c=cs[i];
+    if(!c)continue;
+    if(!x||!shKsetHas(x)){if(shKsetHas(c))xs[i]=Object.assign({},c);else if(!x)xs[i]={kpi:null,goal:null,actual:null};}
+    else if(!x.kpi&&c.kpi)x.kpi=c.kpi;
+  }
+  if(n!=null){const tail=cs.slice(n);if(tail.some(shKsetHas)){while(xs.length<n)xs.push({kpi:null,goal:null,actual:null});for(let j=0;j<tail.length;j++)xs[n+j]=tail[j];}}
+  while(xs.length&&!shKsetHas(xs[xs.length-1]))xs.pop();
+  out.kpiSets=xs;
   return out;
 }
 function mergeShisakuImport(biz,importedRecs){
