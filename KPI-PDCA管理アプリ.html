@@ -120,6 +120,9 @@ input[type=text],input[type=number],input[type=date],select.wide{width:100%}
 .sr-ft kbd,.sr-top kbd{background:#e2e8f0;border-radius:3px;padding:0 4px;font-size:11px}
 .sr-search{width:100%;font-size:12px;padding:4px 6px;margin-bottom:4px}
 .sr-pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700}
+.sr-help{padding:10px 16px;border-bottom:1px solid var(--border);background:#fffbeb;font-size:12px;line-height:1.6;max-height:46%;overflow:auto}
+.sr-help h5{margin:8px 0 2px;font-size:12px;color:#92400e}.sr-help h5:first-child{margin-top:0}.sr-help ul{margin:2px 0 0;padding-left:18px}.sr-help table{border-collapse:collapse;margin:2px 0}.sr-help td,.sr-help th{border:1px solid #fcd34d;padding:2px 8px;text-align:left;font-weight:normal;vertical-align:top}.sr-help th{background:#fef3c7}
+.sr-guide{grid-column:1/-1;border:1px solid #c7d2fe;background:#eef2ff;border-radius:6px;padding:6px 10px;font-size:12px;line-height:1.6}
 .modal-bd{padding:20px}.modal-ft{padding:13px 20px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
 .chk-row{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 14px}
 .chk-row label{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:600;cursor:pointer}
@@ -432,7 +435,8 @@ table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
 
 <!-- PDCA整理（2026-11-26）：施策を1件ずつ見て、元施策とのつながり・終わり方を決める -->
 <div class="modal-bg" id="seiriModal"><div class="modal sr-modal">
-  <div class="modal-hd"><span>🔗 PDCA整理　<span class="muted" style="font-weight:400;font-size:12px">施策を1件ずつ見て、元施策とのつながりと「終わり方」を決めます</span></span><span style="cursor:pointer;font-size:18px" onclick="seiriClose()" title="閉じる（Esc）">✕</span></div>
+  <div class="modal-hd"><span>🔗 PDCA整理　<span class="muted" style="font-weight:400;font-size:12px">施策を1件ずつ見て、「元施策（前にあった施策）」を選ぶか「起点」として確定します。既存の施策は「終わり方」も決めます</span></span><span style="display:flex;align-items:center;gap:12px"><button class="btn btn-ghost btn-sm" onclick="seiriHelpToggle()" title="この画面の使い方と用語の説明を開く／閉じる">？ 使い方・用語</button><span style="cursor:pointer;font-size:18px" onclick="seiriClose()" title="閉じる（Esc）">✕</span></span></div>
+  <div class="sr-help" id="srHelp" style="display:none"></div>
   <div class="sr-top" id="srTop"></div>
   <div class="sr-body" id="srBody"></div>
   <div class="sr-ft" id="srFt"></div>
@@ -956,7 +960,7 @@ const SH_NEW=[
  {label:'次の一手',f:'nextAct',t:'long',w:30,grp:'pdca'},
  {label:'サイクル数',f:'cycleNo',t:'text',w:9,grp:'pdca'},
  {label:'元施策No\n（D列と連動）',f:'parentNo',t:'text',w:11,grp:'pdca'},
- {label:'出所',f:'proposedFrom',t:'list',w:11,grp:'pdca',opts:['PDCA記録','手動','GEO','ROI','DSP','月次レポート','AI分析','AI発案','AI次の一手']},
+ {label:'出所',f:'proposedFrom',t:'list',w:11,grp:'pdca',hide:true,opts:['PDCA記録','手動','GEO','ROI','DSP','月次レポート','AI分析','AI発案','AI次の一手']},
  {label:'提案日',f:'proposedDate',t:'date',w:12,grp:'pdca'},
  {label:'根拠',f:'evidence',t:'long',w:30,grp:'pdca'},
  {label:'根拠の強さ',f:'evidenceLevel',t:'list',w:16,grp:'pdca',opts:['十分','弱い：件数が少ない','弱い：データが古い','弱い：その他']},
@@ -975,7 +979,9 @@ const SH={sheet:null,rows:[],cols:[],r:0,c:0,er:0,ec:0,editing:false,mode:null,c
 function shCols(biz){
   const base=SH_BASE.concat(SH_EXTRA[biz]||[]).map((c,i)=>({L:c[0],label:c[1],f:c[2],t:c[3],w:(SH_W[biz]||[])[i]||8.43}));
   const n0=base.length;
-  return base.concat(SH_NEW.map((c,i)=>Object.assign({},c,{L:shLetter(n0+i),isNew:true})));
+  /* hide:true の列（出所＝2026-12-01 中島さん決定：値はデータに残し、シート・詳細パネル・整理画面には出さない）は、
+     列記号を先に振ってから除く（保存済みの列幅・絞り込みが他の列に移らない）。値は消えず、保存（JSON）にも残る */
+  return base.concat(SH_NEW.map((c,i)=>Object.assign({},c,{L:shLetter(n0+i),isNew:true})).filter(c=>!c.hide));
 }
 function shBaseCount(){return SH.cols.filter(c=>!c.isNew).length;}
 function shColBy(f){return SH.cols.find(c=>c.f===f);}
@@ -1040,7 +1046,7 @@ function seiriRefreshCells(){
 }
 /* ===== 🔗 PDCA整理の画面（施策を1件ずつ見て、つながりと終わり方を決める） ===== */
 const SR={biz:'UN',bucket:'cand',onlyTodo:true,list:[],i:0,today:0,res:[],sug:[],ser:[],q:'',open:false};
-const SR_BUCKETS=[['cand','候補（元施策の確認）'],['run','進行中・検証中'],['done_act','完了（実績または検証日あり）'],['done_none','完了（実績も検証日もなし）'],['other','その他（未着手・保留・中止など）'],['all','すべて']];
+const SR_BUCKETS=[['cand','候補（元施策を選ぶ／起点にする）'],['run','進行中・検証中'],['done_act','完了（実績または検証日あり）'],['done_none','完了（実績も検証日もなし）'],['other','その他（未着手・保留・中止など）'],['all','すべて']];
 function seiriHasActual(s){return shKsets(s).some(k=>k&&(k.actual||k.actualExtra))||!!s.actual;}
 function seiriBucket(s){
   if(s.status==='候補')return 'cand';
@@ -1133,6 +1139,36 @@ function seiriOpen(){
   SR.open=true;seiriReset();seiriBuild();seiriRender();
   document.getElementById('seiriModal').classList.add('on');
   document.addEventListener('keydown',seiriKey,true);
+  let seen=false;try{seen=!!localStorage.getItem('seiriHelpSeen');}catch(e){}
+  seiriHelpToggle(!seen);
+}
+/* 使い方・用語の説明（2026-12-01：部内の別メンバーでも作業できるように）。初めて開いたときだけ自動で表示する */
+function seiriHelpHtml(){
+  return `<h5>この画面でやること</h5>
+  <ul><li><b>候補</b>（まだ採用していない施策案）：その案の<b>元になった施策（元施策）</b>を選ぶ。元施策がなければ<b>起点</b>（新しく始めるPDCAの出発点）として確定する。<b>採用するか・しないかは、ここでは決めません</b>（シートの「採否待ち」で行います）。</li>
+  <li><b>既存の施策</b>（進行中・完了など）：元施策を確認し、<b>終わり方</b>（検証待ち／次の施策へ／完了／検証不要）を決める。</li></ul>
+  <h5>画面の見方</h5>
+  <ul><li><b>見る対象</b>：どのグループの施策を順に見るか。「候補（…）（全21件）」の21は、その事業の候補の総数です（確定済みも含む）。</li>
+  <li><b>整理済み 0／21件</b>：この対象のうち、つながり（元施策か起点か）を確定済みの件数。<b>未整理だけ</b>にチェックがあると、まだの施策だけが並びます。</li>
+  <li>左：いま見ている施策の内容。右：元施策（この施策の前にあった施策）と、次の施策（この施策の後に続くもの）。紫の枠は、機械が見つけた元施策の候補です（当たっているものだけ「元施策に」を押す）。</li>
+  <li>決めた内容は自動で「保存の下書き」に入ります。右上の「💾 保存(JSON)」を押すまで、保存はされません。</li></ul>
+  <h5>候補の番号の読み方（例：AI-UN-20261125-C02）</h5>
+  <table><tr><th>AI</th><td>機械（AI）が作った候補（手で作った候補は MAN-…）</td></tr><tr><th>UN</th><td>事業（UN／SCH／MED／IS）</td></tr><tr><th>20261125</th><td>作った日（2026年11月25日）</td></tr><tr><th>C02</th><td>作られ方（A・B・C）の中の2番目</td></tr></table>
+  <div class="muted">候補には施策No.がありません。採用したときに付きます。それまでは、この番号で見分けます。</div>
+  <h5>候補の「作られ方」（根拠の冒頭の【区分A／B／C】）</h5>
+  <table><tr><th>A 整理</th><td>月次レポートなど、人が書いた所見・数字をそのまま候補にしたもの</td></tr><tr><th>B 分析</th><td>数字から読み取った示唆をもとにした案</td></tr><tr><th>C 新規発案</th><td>材料に直接の裏付けがない「仮説」の案（1事業5件まで）。実績データの裏付けがないので、採否は特に慎重に決める</td></tr></table>
+  <div class="muted"><b>仮説</b>＝「たぶんこうなるはず」という推測で、事実ではありません。「根拠の強さ：弱い」は、機械が作った候補にはすべて付く決まりです（その案が特に弱いわけではありません）。</div>
+  <h5>「進み具合（PDCA区分）」との違い</h5>
+  <div>上の「作られ方（区分A・B・C）」は、候補がどう作られたか。「進み具合（PDCA区分）」は、既存の施策が今どこにいるか（PDCA中／案待ち／完了でOK／不明）で、終わり方とつながりから自動で決まります。別のものです。</div>
+  <h5>ボタン・キー</h5>
+  <div>候補：<kbd>1</kbd> 元施策を選んで確定／元施策なし＝起点として確定、<kbd>5</kbd> あとで。既存の施策：<kbd>1</kbd> 検証待ち、<kbd>2</kbd> 次の施策へ、<kbd>3</kbd> 完了、<kbd>4</kbd> 検証不要、<kbd>5</kbd> あとで、<kbd>Enter</kbd> 提案どおりに決める。<kbd>←</kbd><kbd>→</kbd> 前後、<kbd>Esc</kbd> 閉じる。</div>`;
+}
+function seiriHelpToggle(force){
+  const el=document.getElementById('srHelp');if(!el)return;
+  const on=(typeof force==='boolean')?force:(el.style.display==='none');
+  if(on&&!el.innerHTML.trim())el.innerHTML=seiriHelpHtml();
+  el.style.display=on?'block':'none';
+  if(on){try{localStorage.setItem('seiriHelpSeen','1');}catch(e){}}
 }
 function seiriClose(){
   SR.open=false;document.getElementById('seiriModal').classList.remove('on');
@@ -1173,7 +1209,7 @@ function seiriDecide(kind){
 function seiriConfirm(){
   const s=SR.list[SR.i];if(!s)return;
   seiriSet(s,{tsunagiChk:'確認済み'});SR.today++;
-  toast(labelOf(s,SR.biz)+'：つながりを確認済みにしました'+(seiriParents(s,SR.biz).nos.length?'':'（起点）'));
+  toast(labelOf(s,SR.biz)+(seiriParents(s,SR.biz).nos.length?'：元施策とのつながりを確定しました':'：起点として確定しました'));
   seiriAdvance();
 }
 function seiriAct(kind,src,k){
@@ -1205,9 +1241,9 @@ function seiriRender(){
   const all=seiriRows(SR.biz),bk=all.filter(s=>SR.bucket==='all'||seiriBucket(s)===SR.bucket),dn=bk.filter(seiriDone).length,adn=all.filter(seiriDone).length;
   const pct=bk.length?Math.round(dn/bk.length*100):0;
   top.innerHTML=`<label>事業 <select onchange="SR.biz=this.value;seiriReset();seiriBuild();seiriRender()">${SHEET_BIZ.map(b=>`<option${b===SR.biz?' selected':''}>${b}</option>`).join('')}</select></label>
-    <label>対象 <select onchange="SR.bucket=this.value;seiriBuild();seiriRender()">${SR_BUCKETS.map(([k,l])=>`<option value="${k}"${k===SR.bucket?' selected':''}>${l}（${all.filter(s=>k==='all'||seiriBucket(s)===k).length}）</option>`).join('')}</select></label>
+    <label title="どのグループの施策を順に見るか。カッコ内の数字は、その事業のそのグループの施策の総数（整理済みも含む）です">見る対象 <select onchange="SR.bucket=this.value;seiriBuild();seiriRender()">${SR_BUCKETS.map(([k,l])=>`<option value="${k}"${k===SR.bucket?' selected':''}>${l}（全${all.filter(s=>k==='all'||seiriBucket(s)===k).length}件）</option>`).join('')}</select></label>
     <label><input type="checkbox" ${SR.onlyTodo?'checked':''} onchange="SR.onlyTodo=this.checked;seiriBuild();seiriRender()"> 未整理だけ</label>
-    <span>整理済み <b>${dn}</b>／${bk.length}件（この対象）　<b>${adn}</b>／${all.length}件（${SR.biz}全体）　今日 <b>${SR.today}</b>件</span><div class="sr-bar" title="この対象の進み具合"><i style="width:${pct}%"></i></div>`;
+    <span title="整理済み＝つながり（元施策か起点か）を確認済みにして、既存の施策は終わり方も決めた施策">整理済み <b>${dn}</b>／${bk.length}件（この対象）<b>${adn}</b>／${all.length}件（${SR.biz}全体）　今日 <b>${SR.today}</b>件</span><div class="sr-bar" title="この対象の進み具合"><i style="width:${pct}%"></i></div>`;
   const s=SR.list[SR.i];
   if(!s){body.innerHTML='<div class="empty" style="grid-column:1/-1">対象の施策はありません。「未整理だけ」を外すか、対象を変えてください。</div>';ft.innerHTML='<button class="btn btn-ghost" onclick="seiriClose()">閉じる</button>';return;}
   const isCand=s.status==='候補',par=seiriParents(s,SR.biz),kids=seiriChildren(s,SR.biz);
@@ -1216,8 +1252,8 @@ function seiriRender(){
   const kv=(l,v)=>v?`<b>${l}</b><div>${escHtml(String(v))}</div>`:'';
   const kp=shKsets(s).filter(shKsetHas).map(k=>[k.kpi,k.goal&&('目標 '+k.goal),k.actual&&('実績 '+k.actual),k.actualExtra&&('実績(追加) '+k.actualExtra)].filter(Boolean).join('／')).join('\n');
   const nums=[s.columnNo&&('コラム '+s.columnNo),s.mailNo&&('メルマガ '+s.mailNo),s.wpNo&&('WP '+s.wpNo),s.jireiCompany&&('事例 '+s.jireiCompany)].filter(Boolean).join('　');
-  const left=`<div class="sr-col"><div style="font-size:14px;font-weight:700;margin-bottom:6px">${escHtml(labelOf(s,SR.biz))}　<span class="sr-pill" style="background:#e2e8f0">${escHtml(s.status||'（状態なし）')}</span> <span class="sr-pill" style="background:${kbi>=0?SR_KBC[kbi]:'#e2e8f0'}">${escHtml(kb)}</span>${seiriDone(s)?' <span class="sr-pill" style="background:#16a34a;color:#fff">整理済み</span>':''}</div>
-    <div class="sr-kv">${kv('施策内容',s.naiyo)}${kv('課題・目的',s.mokuteki)}${kv('大分類',s.daibunrui)}${kv('手法',s.method)}${kv('施策種類',s.cat)}${kv('コンテンツ',nums)}${kv('担当',s.tanto)}${kv('着手日',s.startDate)}${kv('公開/実施日',s.release)}${kv('検証日',s.check)}${kv('KPI・実績',kp)}${kv('判定',s.judge)}${kv('次の一手',s.nextAct)}${isCand?kv('出所',s.proposedFrom)+kv('根拠',s.evidence)+kv('根拠の強さ',s.evidenceLevel)+kv('提案日',s.proposedDate):''}${kv('終わり方',s.endKind)}</div>
+  const left=`<div class="sr-col"><div style="font-size:14px;font-weight:700;margin-bottom:6px">${escHtml(labelOf(s,SR.biz))}　<span class="sr-pill" style="background:#e2e8f0" title="施策管理表の「状態」">${isCand?'候補（採否待ち）':escHtml(s.status||'（状態なし）')}</span> ${isCand?'':`<span class="sr-pill" style="background:${kbi>=0?SR_KBC[kbi]:'#e2e8f0'}" title="進み具合（PDCA区分）。終わり方とつながりから自動で決まります">進み具合：${escHtml(kb)}</span>`}${seiriDone(s)?' <span class="sr-pill" style="background:#16a34a;color:#fff">整理済み</span>':''}</div>
+    <div class="sr-kv">${kv('施策No.',isCand?'なし（候補は、採用したときに付きます）':s.no)}${isCand?kv('候補ID',s.originId):''}${kv('施策内容',s.naiyo)}${kv('課題・目的',s.mokuteki)}${kv('大分類',s.daibunrui)}${kv('手法',s.method)}${kv('施策種類',s.cat)}${kv('コンテンツ',nums)}${kv('担当',s.tanto)}${kv('着手日',s.startDate)}${kv('公開/実施日',s.release)}${kv('検証日',s.check)}${kv('KPI・実績',kp)}${kv('判定',s.judge)}${kv('次の一手',s.nextAct)}${isCand?kv('根拠',s.evidence)+kv('根拠の強さ',s.evidenceLevel)+kv('提案日',s.proposedDate):''}${kv('終わり方',s.endKind)}</div>
     ${SR.ser.length?`<h4>同じシリーズの施策（同じコラム／メルマガ／WP／事例）</h4>${SR.ser.map((r,k)=>`<div class="sr-chip"><div class="t">${seiriLine(r)}</div><button class="btn btn-ghost btn-sm" onclick="seiriAct('par','ser',${k})" title="この施策を元施策に追加">元施策に</button></div>`).join('')}`:''}</div>`;
   const parHtml=par.nos.map(n=>{const r=seiriFind(SR.biz,n);return `<div class="sr-chip"><div class="t">${r?seiriLine(r):`<b>No.${escHtml(n)}</b> <span class="sub">（この事業に見つかりません）</span>`}</div><span class="x" title="元施策から外す" onclick="seiriRemovePar('${escHtml(n)}')">✕</span></div>`;}).join('')
     +par.ng.map(n=>`<div class="sr-chip ng"><div class="t"><b>「${escHtml(n)}」</b><div class="sub">番号として読めません。元の記入のまま残しています（要確認）</div></div><span class="x" title="外す" onclick="seiriRemovePar('${escHtml(n)}')">✕</span></div>`).join('');
@@ -1229,14 +1265,21 @@ function seiriRender(){
     <h4 style="margin-top:14px">次の施策（この施策の後に続くもの）</h4>
     ${kids.length?kids.map((c,k)=>`<div class="sr-chip"><div class="t">${seiriLine(c)}</div><span class="x" title="つながりを外す" onclick="seiriRemoveChild(${k})">✕</span></div>`).join(''):'<div class="muted" style="font-size:12px;margin-bottom:6px">次の施策はまだありません</div>'}
     <button class="btn btn-ghost btn-sm" onclick="seiriNewCand()" title="この施策を元施策とする候補の行を作ります">＋次の施策の候補を作る</button></div>`;
-  body.innerHTML=left+right;
+  let guide;
+  if(isCand){
+    const m=String(s.evidence||'').match(/【区分([ABC])/),made={A:'A 整理（月次レポートなど、人が書いた所見・数字をもとにした案）',B:'B 分析（数字から読み取った示唆をもとにした案）',C:'C 新規発案（材料に直接の裏付けがない「仮説」の案）'}[m?m[1]:''];
+    guide=`<div class="sr-guide"><b>この画面でやること</b>：この候補の<b>元になった施策（元施策）</b>があれば、右の欄で選んで「この元施策で確定」を押します。なければ「元施策なし＝起点として確定」を押します。<br><span class="muted">採用するか・しないかは、ここでは決めません（シートの「採否待ち」で行います）。${made?'この候補の作られ方：'+made+'。':''}</span></div>`;
+  }else{
+    guide=`<div class="sr-guide"><b>この画面でやること</b>：①この施策の<b>元施策</b>（前にあった施策）を確認して、必要なら右の欄で選ぶ。②この施策の<b>終わり方</b>を決める（検証待ち＝結果が出るのを待つ／次の施策へ＝続きの施策を作る・ある／完了＝やり切って終了／検証不要＝効果の検証をしない施策）。黄色の枠のボタンは、機械の提案です（理由つき。決めるのは人）。</div>`;
+  }
+  body.innerHTML=guide+left+right;
   const rec=seiriPropose(s);
   const nav=`<button class="btn btn-ghost" onclick="seiriGo(-1)" ${SR.i===0?'disabled':''}>← 前</button><span style="font-size:12px"><b>${SR.i+1}</b>／${SR.list.length}</span><button class="btn btn-ghost" onclick="seiriGo(1)" ${SR.i>=SR.list.length-1?'disabled':''}>次 →</button>`;
   let acts;
   if(isCand){
     const has=par.nos.length||par.ng.length;
-    acts=`<button class="btn ${has?'btn-primary rec':'btn-ghost'}" onclick="seiriConfirm()" ${has?'':'disabled'} title="元施策が選ばれているときに使います"><kbd>1</kbd> ✔ この元施策で確認済み</button>
-      <button class="btn ${has?'btn-ghost':'btn-primary rec'}" onclick="seiriConfirm()" ${has?'disabled':''} title="元施策がない＝新しく始めるPDCAとして確認します"><kbd>1</kbd> 🌱 元施策なし（起点）で確認済み</button>
+    acts=`<button class="btn ${has?'btn-primary rec':'btn-ghost'}" onclick="seiriConfirm()" ${has?'':'disabled'} title="右の欄で元施策が選ばれているときに使います。この候補と元施策のつながりを確定します"><kbd>1</kbd> ✔ この元施策で確定</button>
+      <button class="btn ${has?'btn-ghost':'btn-primary rec'}" onclick="seiriConfirm()" ${has?'disabled':''} title="元施策がない＝新しく始めるPDCAの出発点（起点）として確定します"><kbd>1</kbd> 🌱 元施策なし＝起点として確定</button>
       <button class="btn btn-ghost" onclick="seiriAdvance()"><kbd>5</kbd> あとで</button>
       <span class="muted" style="font-size:11px">候補の採否は、シートの「採否待ち」で行います</span>`;
   }else{
