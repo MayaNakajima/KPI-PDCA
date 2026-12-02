@@ -62,6 +62,7 @@ def main():
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--stat', choices=['mean', 'median'], default='median')
     ap.add_argument('--redo-mail', action='store_true', help='メルマガの目標のうち、前に月次レポートの中央値で機械が入れたものを、新しい実績表の値に入れ直す')
+    ap.add_argument('--old-mail-csv', help='--redo-mail と合わせて使う。区分の決まりを変える前のメール表（CSV）。その「定期」の中央値と同じ目標も、機械が入れた値として入れ直す')
     ap.add_argument('--skip-kw', action='store_true', help='メインKW（⑥〜⑧）の目標は入れない（設計KWの実績がそろってから入れるとき用）')
     a = ap.parse_args()
     stat = (lambda xs: sum(xs) / len(xs)) if a.stat == 'mean' else statistics.median
@@ -98,6 +99,16 @@ def main():
                 old_mail.setdefault((b, name), set()).add('%.2f%%' % med0)
     for (b, name), xs in mv_all.items():
         old_mail.setdefault((b, name), set()).add('%.2f%%' % statistics.median(xs))
+    if a.old_mail_csv:    # 区分の決まりを変える前の表（backup/）から、前に機械が入れた「定期」の中央値も、入れ直しの対象に加える
+        olds = {}
+        for r in csv.DictReader(open(a.old_mail_csv, encoding='utf-8-sig')):
+            if r['区分'] != '定期':
+                continue
+            for name, col in MAIL_COL.items():
+                if r[col] != '':
+                    olds.setdefault((r['事業'], name), []).append(float(r[col]) * 100)
+        for (b, name), xs in olds.items():
+            old_mail.setdefault((b, name), set()).add(fmt(name, statistics.median(xs)))
     sc_ref = {}
     for b in ('UN', 'SCH', 'MED', 'IS'):
         for slot, name in enumerate(TEMPLATE['メルマガ']):
@@ -185,6 +196,8 @@ def main():
         shutil.copy2(DATA, bk)
         now = time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime())
         for s, slot, val in writes:
+            if s['kpiSets'][slot].get('goal') == val:
+                continue      # すでに同じ値（入れ直しで変わらないもの）は触らない
             s['kpiSets'][slot]['goal'] = val      # None は空欄に戻す
             s['updatedAt'] = now
         for b in d['shisaku']:
