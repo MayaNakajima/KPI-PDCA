@@ -1014,3 +1014,188 @@ var PAGEKW_TARGETS = {
 };
 // ▲ PAGEKW_TARGETS ▲
 // ▲▲▲ ページ×設計KW の合致チェック用の追加 ここまで ▲▲▲
+
+// ===================================================================
+//  ▼▼▼ GA4のイベント名の確認用（2026-12 追加） ▼▼▼
+//  目的：コラム・事例の KPI「90％読了」「ページ内CTAクリック」を、ページ別に取るための
+//        GA4のイベント名（と、CTAを見分ける項目）を確かめる。数値の取得はまだしない。
+//  使い方：debug_ga4Events を1回実行 → 実行ログをそのままClaudeへ貼る（個人情報は出ません）。
+//  出すもの（UN・SCH・MED・ISの4サイトそれぞれ、直近90日）：
+//    (1) イベントに付いているカスタムディメンション（customEvent:…）の一覧
+//    (2) イベント名ごとの回数（上位60）
+//    (3) リンククリック（linkClasses）のうち、"cta" を含むものの上位（CTAのclass名＝cta_…が取れているか）
+// ===================================================================
+function debug_ga4Events(){
+  var end = isoToday(), start = isoDaysAgo(90);
+  for (var site in CONFIG.ga4Properties){
+    if (site === 'onward-cd.co.jp') continue;
+    var prop = 'properties/' + CONFIG.ga4Properties[site];
+    Logger.log('===== %s  %s 〜 %s', site, start, end);
+    try {
+      var md = AnalyticsData.Properties.getMetadata(prop + '/metadata');
+      var ce = (md.dimensions||[]).filter(function(d){ return d.apiName.indexOf('customEvent:') === 0; });
+      Logger.log('(1) イベントのカスタムディメンション %s 件', ce.length);
+      ce.forEach(function(d){ Logger.log('   %s\t%s\t%s', d.apiName, d.uiName, d.description||''); });
+      var hasLink = (md.dimensions||[]).some(function(d){ return d.apiName === 'linkClasses'; });
+      Logger.log('   linkClasses ディメンション：%s', hasLink ? 'あり' : 'なし');
+    } catch(err){ Logger.log('(1) 失敗: %s', err); }
+    try {
+      var r = AnalyticsData.Properties.runReport({
+        dateRanges:[{startDate:start, endDate:end}],
+        dimensions:[{name:'eventName'}],
+        metrics:[{name:'eventCount'},{name:'totalUsers'}],
+        orderBys:[{metric:{metricName:'eventCount'}, desc:true}],
+        limit: 60
+      }, prop);
+      Logger.log('(2) イベント名（回数／ユーザー数）');
+      (r.rows||[]).forEach(function(row){ Logger.log('   %s\t%s\t%s', row.dimensionValues[0].value, row.metricValues[0].value, row.metricValues[1].value); });
+    } catch(err){ Logger.log('(2) 失敗: %s', err); }
+    try {
+      var r3 = AnalyticsData.Properties.runReport({
+        dateRanges:[{startDate:start, endDate:end}],
+        dimensions:[{name:'eventName'},{name:'linkClasses'}],
+        metrics:[{name:'eventCount'}],
+        dimensionFilter:{ filter:{ fieldName:'linkClasses', stringFilter:{ matchType:'CONTAINS', value:'cta', caseSensitive:false } } },
+        orderBys:[{metric:{metricName:'eventCount'}, desc:true}],
+        limit: 40
+      }, prop);
+      Logger.log('(3) linkClasses に "cta" を含むクリック（イベント名／class／回数）');
+      if (!(r3.rows||[]).length) Logger.log('   （なし）');
+      (r3.rows||[]).forEach(function(row){ Logger.log('   %s\t%s\t%s', row.dimensionValues[0].value, row.dimensionValues[1].value, row.metricValues[0].value); });
+    } catch(err){ Logger.log('(3) 失敗: %s', err); }
+  }
+}
+// ▲▲▲ GA4のイベント名の確認用 ここまで ▲▲▲
+
+// ===================================================================
+//  ▼▼▼ コラム・実績事例の「ページ別の実績」の取得（2026-12 追加） ▼▼▼
+//  役割：施策管理表のKPI欄（セッション数・オーガニックセッション数・90％読了・CTAクリック・メインKWの検索結果）を、
+//        施策ごとの検証期間で自動入力するための元データを、ページ別・月別に取って kpi_page_<事業>.json に出力する。
+//  期間：検証期間【1】＝公開日+1か月の月初〜月末（コラム・実績事例）／【2】＝公開日+3か月の月初〜月末（コラムだけ）。
+//        対象ページと期間は、下の KPIPAGE_TARGETS（自動で書き換わる。python ai_analysis/make_kpi_page_targets.py --apply）。
+//  取るもの：
+//    GA4（ページ×月）：sessions／totalUsers／オーガニック検索のsessions／scroll（90％スクロール）のユーザー数・回数／
+//                      cta_click の回数・ユーザー数（CTAの種類 customEvent:cta_cv 別。cnt=問合せ・svc-doc=資料・wp1…=WP 等）
+//    Search Console（ページ×期間）：全体のクリック数・表示回数・平均順位 と、検索語の上位300件（メインKWの判定は手元のPythonで行う）
+//  読了率・CTAクリック率の「割り算」はここではしない（元の数だけ出す）。Looker Studio の定義と合わせる判断は、手元で行う。
+//  使い方：まず debug_kpiPage（数秒。ファイルは作らない）→ 事業ごとに run_kpiPage_UN／_SCH／_MED／_IS を手動で1つずつ実行 →
+//          できた kpi_page_*.json を 00_data に置く。
+//  ※ 完了していない月（月末が3日以内）は取りません。GA4は2024-09-21〜、GSCは約16か月前までしか取れません（それ以前は空で返ります）。
+// ===================================================================
+var KPIPAGE_CONFIG = {
+  maxSeconds: 270,
+  gscRowLimit: 25000,
+  topQueries: 300,   // 保存する検索語の数（クリック数の多い順）。設計KWが上位に無くても拾えるよう、多めに残す（2026-12-01 に10→300）
+  pagePathRegex: '/(column|case|news)/',
+  sites: { UN:'uniform.onward-cd.co.jp', SCH:'school.onward-cd.co.jp', MED:'medical.onward-cd.co.jp', IS:'solution.onward-cd.co.jp' }
+};
+
+/** GA4：1か月ぶんの「ページ別」の数を取る。戻り値：{ パス: [sessions, users, 有機sessions, scrollユーザー, scroll回数, cta回数, ctaユーザー, {cv:回数}] } */
+function kpGa4Month_(prop, start, end){
+  var pathDim = { name:'unifiedPagePathScreen' };
+  var pathFilter = { filter:{ fieldName:'unifiedPagePathScreen', stringFilter:{ matchType:'PARTIAL_REGEXP', value:KPIPAGE_CONFIG.pagePathRegex } } };
+  var dr = [{ startDate:start, endDate:end }];
+  var out = {};
+  function row_(path){ return out[path] = out[path] || [0,0,0,0,0,0,0,{}]; }
+  function run_(dims, metrics, extraFilter){
+    var flt = extraFilter ? { andGroup:{ expressions:[ pathFilter, extraFilter ] } } : pathFilter;
+    return (AnalyticsData.Properties.runReport({ dateRanges:dr, dimensions:dims, metrics:metrics, dimensionFilter:flt, limit:10000 }, prop).rows || []);
+  }
+  run_([pathDim], [{name:'sessions'},{name:'totalUsers'}]).forEach(function(r){
+    var o = row_(r.dimensionValues[0].value); o[0] += +r.metricValues[0].value; o[1] += +r.metricValues[1].value;
+  });
+  run_([pathDim], [{name:'sessions'}], { filter:{ fieldName:'sessionDefaultChannelGroup', stringFilter:{ matchType:'EXACT', value:'Organic Search' } } }).forEach(function(r){
+    row_(r.dimensionValues[0].value)[2] += +r.metricValues[0].value;
+  });
+  run_([pathDim], [{name:'totalUsers'},{name:'eventCount'}], { filter:{ fieldName:'eventName', stringFilter:{ matchType:'EXACT', value:'scroll' } } }).forEach(function(r){
+    var o = row_(r.dimensionValues[0].value); o[3] += +r.metricValues[0].value; o[4] += +r.metricValues[1].value;
+  });
+  run_([pathDim, {name:'customEvent:cta_cv'}], [{name:'eventCount'},{name:'totalUsers'}], { filter:{ fieldName:'eventName', stringFilter:{ matchType:'EXACT', value:'cta_click' } } }).forEach(function(r){
+    var o = row_(r.dimensionValues[0].value), cv = r.dimensionValues[1].value || '(not set)', n = +r.metricValues[0].value;
+    o[5] += n; o[6] += +r.metricValues[1].value;   // ユーザー数はCTA種類をまたぐと重複するので、参考値
+    o[7][cv] = (o[7][cv] || 0) + n;
+  });
+  return out;
+}
+
+/** Search Console：1ページ×1期間。戻り値：{clicks, impr, pos(表示回数で重みづけた平均順位), n(検索語の数), top:[[検索語,クリック,表示,順位]...]} */
+function kpGsc_(siteUrl, pageUrl, start, end){
+  var base = 'https://www.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(siteUrl)+'/searchAnalytics/query';
+  var res = UrlFetchApp.fetch(base, {
+    method:'post', contentType:'application/json', headers:{ Authorization:'Bearer '+ScriptApp.getOAuthToken() },
+    payload: JSON.stringify({ startDate:start, endDate:end, dimensions:['query'],
+      dimensionFilterGroups:[{ filters:[{ dimension:'page', operator:'equals', expression:pageUrl }] }], rowLimit:KPIPAGE_CONFIG.gscRowLimit }),
+    muteHttpExceptions:true
+  });
+  if (res.getResponseCode() !== 200) throw new Error('GSC '+res.getResponseCode()+': '+res.getContentText().slice(0,200));
+  var rows = JSON.parse(res.getContentText()).rows || [];
+  var c = 0, im = 0, ps = 0;
+  rows.forEach(function(r){ c += r.clicks; im += r.impressions; ps += r.position * r.impressions; });
+  rows.sort(function(a,b){ return (b.clicks-a.clicks) || (b.impressions-a.impressions); });
+  return { clicks:c, impr:im, pos: im ? Math.round(ps/im*10)/10 : null, n:rows.length,
+           top: rows.slice(0, KPIPAGE_CONFIG.topQueries).map(function(r){ return [r.keys[0], r.clicks, r.impressions, Math.round(r.position*10)/10]; }) };
+}
+
+function kpWindowOk_(w){ return w[1] <= isoDaysAgo(3) && w[0] >= '2024-10-01'; }   // 月末が3日より前（＝完了した月）で、GA4のデータがある（2024-09-21〜）月だけ取る
+function kpGscOk_(w){ return w[0] >= isoDaysAgo(CONFIG.gscLookbackDays); }          // Search Console が残している期間（約16か月）だけ取る
+
+function buildKpiPage_(code){
+  var t0 = new Date().getTime(), deadline = t0 + KPIPAGE_CONFIG.maxSeconds*1000;
+  var domain = KPIPAGE_CONFIG.sites[code], siteUrl = pqSiteUrl_(domain), prop = 'properties/'+CONFIG.ga4Properties[domain];
+  var targets = KPIPAGE_TARGETS[code] || [];
+  var out = { type:'kpi_page', generated:new Date().toISOString(), partial:false, params:{ code:code, targets:targets.length }, sites:{} };
+  out.sites[domain] = { ga4:{}, gsc:{} };
+  var fileName = 'kpi_page_'+code+'.json';
+  pqLog_('開始：'+code+'（'+domain+'）対象施策 '+targets.length+' 件 → '+fileName);
+  // (1) GA4：必要な月だけ（月ごとに4回の問い合わせ）
+  var months = {};
+  targets.forEach(function(t){ t.w.forEach(function(w){ if (kpWindowOk_(w)) months[w[0]] = w[1]; }); });
+  Object.keys(months).sort().forEach(function(st){
+    if (new Date().getTime() > deadline){ out.partial = true; return; }
+    try { out.sites[domain].ga4[st.slice(0,7)] = kpGa4Month_(prop, st, months[st]); }
+    catch(err){ out.partial = true; out.sites[domain].ga4[st.slice(0,7)] = { error:String(err) }; pqLog_('  GA4 '+st.slice(0,7)+' 失敗：'+err); }
+  });
+  pqLog_('  GA4：'+Object.keys(out.sites[domain].ga4).length+' か月ぶん（経過 '+Math.round((new Date().getTime()-t0)/1000)+' 秒）');
+  pqSave_(fileName, out);
+  // (2) Search Console：ページ×期間
+  var n = 0;
+  for (var i=0;i<targets.length;i++){
+    var t = targets[i];
+    for (var j=0;j<t.w.length;j++){
+      var w = t.w[j]; if (!kpWindowOk_(w) || !kpGscOk_(w)) continue;
+      var key = t.url+'|'+w[0]+'|'+w[1];
+      if (out.sites[domain].gsc[key]) continue;
+      if (new Date().getTime() > deadline){ out.partial = true; continue; }
+      try { out.sites[domain].gsc[key] = kpGsc_(siteUrl, t.url, w[0], w[1]); n++; }
+      catch(err){ out.partial = true; out.sites[domain].gsc[key] = { error:String(err) }; pqLog_('  GSC 失敗 '+key+'：'+err); }
+    }
+    if ((i+1)%15===0){ pqSave_(fileName, out); pqLog_('  GSC '+(i+1)+'/'+targets.length+' 施策'); }
+  }
+  pqSave_(fileName, out);
+  pqLog_('生成完了：'+fileName+'（GSC '+n+' 件・'+Math.round((new Date().getTime()-t0)/1000)+' 秒'+(out.partial ? '・一部未取得あり（もう一度実行すると続きを取れません。時間切れなら事業を分けて実行）' : '')+'）');
+}
+
+function run_kpiPage_UN(){ buildKpiPage_('UN'); }
+function run_kpiPage_SCH(){ buildKpiPage_('SCH'); }
+function run_kpiPage_MED(){ buildKpiPage_('MED'); }
+function run_kpiPage_IS(){ buildKpiPage_('IS'); }
+
+/** 確認用（数秒）：UNの最初の対象施策について、GA4とSearch Consoleの値を1件だけログに出す。ファイルは作らない */
+function debug_kpiPage(){
+  var t = (KPIPAGE_TARGETS.UN||[])[0];
+  if (!t){ pqLog_('UN の対象がありません（KPIPAGE_TARGETS を確認）'); return; }
+  var w = t.w.filter(kpWindowOk_)[0];
+  if (!w){ pqLog_('UN の最初の施策は、完了した月がまだありません'); return; }
+  var domain = KPIPAGE_CONFIG.sites.UN;
+  pqLog_('施策No.'+t.no+'｜'+t.url+'｜'+w[0]+'〜'+w[1]);
+  var g = kpGa4Month_('properties/'+CONFIG.ga4Properties[domain], w[0], w[1]);
+  var path = Object.keys(g).filter(function(p){ return t.url.indexOf(p.replace(/\/$/,'')) >= 0; })[0];
+  pqLog_('GA4（パス '+path+'）[sessions, users, オーガニックsessions, scrollユーザー, scroll回数, cta回数, ctaユーザー, CV種類別]：'+JSON.stringify(g[path]||null)+'／ページ数 '+Object.keys(g).length);
+  var s = kpGsc_(pqSiteUrl_(domain), t.url, w[0], w[1]);
+  pqLog_('GSC：クリック'+s.clicks+' 表示'+s.impr+' 順位'+s.pos+' 検索語'+s.n+'件 上位：'+JSON.stringify(s.top.slice(0,3)));
+}
+
+// ▼ KPIPAGE_TARGETS ▼（ここは自動で書き換わる。手で直さない：python ai_analysis/make_kpi_page_targets.py --apply）
+var KPIPAGE_TARGETS = {"UN":[{"no":"1","cat":"コラム","url":"https://uniform.onward-cd.co.jp/news/site_open/","w":[["2024-10-01","2024-10-31"],["2024-12-01","2024-12-31"]]},{"no":"35","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/stylish_uniform/","w":[["2025-07-01","2025-07-31"],["2025-09-01","2025-09-30"]]},{"no":"36","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/jr-plus/","w":[["2025-06-01","2025-06-30"]]},{"no":"37","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/mebs/","w":[["2025-06-01","2025-06-30"]]},{"no":"38","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/lifecorp/","w":[["2025-07-01","2025-07-31"]]},{"no":"39","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/improving_corporate_image/","w":[["2025-07-01","2025-07-31"],["2025-09-01","2025-09-30"]]},{"no":"45","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/uniform_selection_point/","w":[["2025-08-01","2025-08-31"],["2025-10-01","2025-10-31"]]},{"no":"49","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/qracian/","w":[["2025-08-01","2025-08-31"]]},{"no":"50","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/cool_work_clothes/","w":[["2025-08-01","2025-08-31"],["2025-10-01","2025-10-31"]]},{"no":"57","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/uniform_color_design/","w":[["2026-02-01","2026-02-28"],["2026-04-01","2026-04-30"]]},{"no":"58","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/comfortable_uniform/","w":[["2026-02-01","2026-02-28"],["2026-04-01","2026-04-30"]]},{"no":"59","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/passenger_transport_industry_uniforms/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"63","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/ecovadis_acquisition/","w":[["2026-02-01","2026-02-28"],["2026-04-01","2026-04-30"]]},{"no":"64","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/fujitec/","w":[["2026-03-01","2026-03-31"]]},{"no":"65","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/renaissance/","w":[["2026-01-01","2026-01-31"]]},{"no":"66","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/tohocinemas","w":[["2026-02-01","2026-02-28"]]},{"no":"85","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/uniform-renewal-recruitment-case","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"88","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/lupicia/","w":[["2026-01-01","2026-01-31"]]},{"no":"89","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/tdk_interview/","w":[["2026-04-01","2026-04-30"]]},{"no":"91","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/tdk_interview/","w":[["2024-09-01","2024-09-30"]]},{"no":"92","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/kioxia/","w":[["2024-10-01","2024-10-31"]]},{"no":"93","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/yamato_transport/","w":[["2024-10-01","2024-10-31"]]},{"no":"94","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/csp/","w":[["2024-10-01","2024-10-31"]]},{"no":"95","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/totetsu/","w":[["2024-11-01","2024-11-30"]]},{"no":"96","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/nomura-pt","w":[["2024-12-01","2024-12-31"]]},{"no":"97","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/fancl/","w":[["2025-03-01","2025-03-31"]]},{"no":"98","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/yakult/","w":[["2025-05-01","2025-05-31"]]},{"no":"99","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/studio-alice/","w":[["2025-11-01","2025-11-30"]]},{"no":"100","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/smt/","w":[["2025-11-01","2025-11-30"]]},{"no":"101","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/takano/","w":[["2025-11-01","2025-11-30"]]},{"no":"102","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/cbon/","w":[["2025-12-01","2025-12-31"]]},{"no":"103","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/jis-t-8118/","w":[["2026-03-01","2026-03-31"],["2026-05-01","2026-05-31"]]},{"no":"104","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/anniversary_event_idea/","w":[["2026-03-01","2026-03-31"],["2026-05-01","2026-05-31"]]},{"no":"110","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/doutor/","w":[["2025-12-01","2025-12-31"]]},{"no":"111","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/kanden-fa/","w":[["2025-12-01","2025-12-31"]]},{"no":"112","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/sbs-group/","w":[["2025-12-01","2025-12-31"]]},{"no":"113","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/kokuyo/","w":[["2025-12-01","2025-12-31"]]},{"no":"114","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/sotetsu-kigyo/","w":[["2026-01-01","2026-01-31"]]},{"no":"119","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/iec-workwear/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"124","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/women-work-clothes/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"134","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/heat-measures/","w":[["2026-05-01","2026-05-31"],["2026-07-01","2026-07-31"]]},{"no":"142","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/human-capital-management-policies/","w":[["2026-07-01","2026-07-31"],["2026-09-01","2026-09-30"]]},{"no":"153","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/ntt-east/","w":[["2026-07-01","2026-07-31"]]},{"no":"154","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/employee-engagement/","w":[["2026-07-01","2026-07-31"],["2026-09-01","2026-09-30"]]},{"no":"180","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/heat-protection-uniforms/","w":[["2026-08-01","2026-08-31"],["2026-10-01","2026-10-31"]]},{"no":"185","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/yokogawa-bridge/","w":[["2026-08-01","2026-08-31"]]},{"no":"187","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/original-workwear/","w":[["2026-09-01","2026-09-30"],["2026-11-01","2026-11-30"]]},{"no":"191","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/labor-shortage-in-the-building-maintenance-industry/","w":[["2026-10-01","2026-10-31"],["2026-12-01","2026-12-31"]]},{"no":"195","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/advantest/","w":[["2026-12-01","2026-12-31"]]},{"no":"200","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/uniform-renewal-for-an-anniversary-project/","w":[["2026-12-01","2026-12-31"],["2027-02-01","2027-02-28"]]},{"no":"201","cat":"実績事例","url":"https://uniform.onward-cd.co.jp/case/pillar/","w":[["2026-12-01","2026-12-31"]]},{"no":"202","cat":"コラム","url":"https://uniform.onward-cd.co.jp/column/pmi-inner-branding","w":[["2026-12-01","2026-12-31"],["2027-02-01","2027-02-28"]]}],"SCH":[{"no":"45","cat":"コラム","url":"https://school.onward-cd.co.jp/column/work_style_reform/","w":[["2025-08-01","2025-08-31"],["2025-10-01","2025-10-31"]]},{"no":"46","cat":"コラム","url":"https://school.onward-cd.co.jp/column/team_school/","w":[["2025-08-01","2025-08-31"],["2025-10-01","2025-10-31"]]},{"no":"53","cat":"コラム","url":"https://school.onward-cd.co.jp/column/uniform_design_universality_trend/","w":[["2026-02-01","2026-02-28"],["2026-04-01","2026-04-30"]]},{"no":"57","cat":"コラム","url":"https://school.onward-cd.co.jp/column/ecovadis_design/","w":[["2026-02-01","2026-02-28"],["2026-04-01","2026-04-30"]]},{"no":"58","cat":"実績事例","url":"https://school.onward-cd.co.jp/case/hachioji_gakuen/","w":[["2024-09-01","2024-09-30"]]},{"no":"59","cat":"実績事例","url":"https://school.onward-cd.co.jp/case/seibun/","w":[["2024-09-01","2024-09-30"]]},{"no":"60","cat":"実績事例","url":"https://school.onward-cd.co.jp/case/kankura/","w":[["2024-09-01","2024-09-30"]]},{"no":"61","cat":"実績事例","url":"https://school.onward-cd.co.jp/case/shibumaku/","w":[["2024-09-01","2024-09-30"]]},{"no":"72","cat":"コラム","url":"https://school.onward-cd.co.jp/column/uniform-renewal-applicant-report/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"74","cat":"コラム","url":"https://school.onward-cd.co.jp/column/lgbtq-diversity-case-study/","w":[["2026-03-01","2026-03-31"],["2026-05-01","2026-05-31"]]},{"no":"76","cat":"実績事例","url":"https://school.onward-cd.co.jp/case/chusugi/","w":[["2026-01-01","2026-01-31"]]},{"no":"81","cat":"コラム","url":"https://school.onward-cd.co.jp/column/schooluniform_effect/","w":[["2026-02-01","2026-02-28"],["2026-04-01","2026-04-30"]]},{"no":"82","cat":"コラム","url":"https://school.onward-cd.co.jp/column/publicrelations/","w":[["2026-03-01","2026-03-31"],["2026-05-01","2026-05-31"]]},{"no":"86","cat":"コラム","url":"https://school.onward-cd.co.jp/column/school-uniform-renewal-branding/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"92","cat":"コラム","url":"https://school.onward-cd.co.jp/column/heat-measures/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"102","cat":"コラム","url":"https://school.onward-cd.co.jp/column/school-uniform-renewal-timing/","w":[["2026-06-01","2026-06-30"],["2026-08-01","2026-08-31"]]},{"no":"105","cat":"コラム","url":"https://school.onward-cd.co.jp/column/school-uniform-renewal-checkpoints/","w":[["2026-06-01","2026-06-30"],["2026-08-01","2026-08-31"]]},{"no":"117","cat":"実績事例","url":"https://school.onward-cd.co.jp/case/sakado-s-tsukuba/","w":[["2026-06-01","2026-06-30"]]},{"no":"118","cat":"コラム","url":"https://school.onward-cd.co.jp/column/school-uniform-seminar-workshop/","w":[["2026-08-01","2026-08-31"],["2026-10-01","2026-10-31"]]},{"no":"147","cat":"コラム","url":"https://school.onward-cd.co.jp/column/z-generation-survey/","w":[["2026-08-01","2026-08-31"],["2026-10-01","2026-10-31"]]},{"no":"150","cat":"コラム","url":"https://school.onward-cd.co.jp/column/school-uniform-sdgs-inquiry-learning/","w":[["2026-09-01","2026-09-30"],["2026-11-01","2026-11-30"]]},{"no":"154","cat":"実績事例","url":"https://school.onward-cd.co.jp/case/etoile/","w":[["2026-08-01","2026-08-31"]]},{"no":"163","cat":"コラム","url":"https://school.onward-cd.co.jp/column/school-uniform-renewal-reasons/","w":[["2026-11-01","2026-11-30"],["2027-01-01","2027-01-31"]]},{"no":"169","cat":"実績事例","url":"https://school.onward-cd.co.jp/case/etoile/","w":[["2026-11-01","2026-11-30"]]},{"no":"172","cat":"コラム","url":"https://school.onward-cd.co.jp/column/school-uniform-material-selection/","w":[["2026-12-01","2026-12-31"],["2027-02-01","2027-02-28"]]}],"MED":[{"no":"2","cat":"実績事例","url":"https://medical.onward-cd.co.jp/case/japanese_red_cross_narita_hospital/","w":[["2024-08-01","2024-08-31"]]},{"no":"5","cat":"実績事例","url":"https://medical.onward-cd.co.jp/case/tochigi_cancer_center/","w":[["2024-09-01","2024-09-30"]]},{"no":"22","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/nurse_turnover_rate/","w":[["2025-04-01","2025-04-30"],["2025-06-01","2025-06-30"]]},{"no":"23","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/shortage_of_human_resources/","w":[["2025-04-01","2025-04-30"],["2025-06-01","2025-06-30"]]},{"no":"34","cat":"実績事例","url":"https://medical.onward-cd.co.jp/case/dokkyo_medical_university_saitama_medical_center/","w":[["2024-12-01","2024-12-31"]]},{"no":"43","cat":"実績事例","url":"https://medical.onward-cd.co.jp/case/kyoto_prefectural_university_of_medicine_hospital/","w":[["2025-01-01","2025-01-31"]]},{"no":"45","cat":"実績事例","url":"https://medical.onward-cd.co.jp/case/yamaguchi_university_hospital/","w":[["2025-02-01","2025-02-28"]]},{"no":"64","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/ecovadis/","w":[["2026-02-01","2026-02-28"],["2026-04-01","2026-04-30"]]},{"no":"65","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/optimize/","w":[["2026-01-01","2026-01-31"],["2026-03-01","2026-03-31"]]},{"no":"67","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/nurse_turnover_rate/","w":[["2026-01-01","2026-01-31"],["2026-03-01","2026-03-31"]]},{"no":"68","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/types_of_lab_coats/","w":[["2026-01-01","2026-01-31"],["2026-03-01","2026-03-31"]]},{"no":"69","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/nurses_clothes_different_colors/","w":[["2025-10-01","2025-10-31"],["2025-12-01","2025-12-31"]]},{"no":"70","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/5things_comfortable_workplace/","w":[["2025-10-01","2025-10-31"],["2025-12-01","2025-12-31"]]},{"no":"92","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/medical-wear-reform-turnover-data/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"99","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/medical-wear-design-workflow/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"103","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/cool-scrub/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"111","cat":"実績事例","url":"https://medical.onward-cd.co.jp/case/doai/","w":[["2026-03-01","2026-03-31"]]},{"no":"114","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/hospital-employee-turnover-rate/","w":[["2026-05-01","2026-05-31"],["2026-07-01","2026-07-31"]]},{"no":"122","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/hospital-branding/","w":[["2026-06-01","2026-06-30"],["2026-08-01","2026-08-31"]]},{"no":"132","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/raffiria-recommended-wear/","w":[["2026-07-01","2026-07-31"],["2026-09-01","2026-09-30"]]},{"no":"135","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/sdgs_what_hospitals_can_do/","w":[["2025-05-01","2025-05-31"],["2025-07-01","2025-07-31"]]},{"no":"136","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/improving_nurse_work_and_reducing_burden/","w":[["2025-05-01","2025-05-31"],["2025-07-01","2025-07-31"]]},{"no":"155","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/raffiria-recommended-scrub-pants/","w":[["2026-08-01","2026-08-31"],["2026-10-01","2026-10-31"]]},{"no":"161","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/hospital-uniforms-heat-management-measures/","w":[["2026-09-01","2026-09-30"],["2026-11-01","2026-11-30"]]},{"no":"165","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/long-lasting-scrub/","w":[["2026-10-01","2026-10-31"],["2026-12-01","2026-12-31"]]},{"no":"172","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/stable-supply-of-medical-uniforms/","w":[["2026-12-01","2026-12-31"],["2027-02-01","2027-02-28"]]},{"no":"198","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/nurse_turnover_rate/","w":[["2024-05-01","2024-05-31"],["2024-07-01","2024-07-31"]]},{"no":"199","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/shortage_of_human_resources/","w":[["2024-05-01","2024-05-31"],["2024-07-01","2024-07-31"]]},{"no":"200","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/5things_comfortable_workplace/","w":[["2024-06-01","2024-06-30"],["2024-08-01","2024-08-31"]]},{"no":"201","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/nurse_motivation_decline/","w":[["2024-07-01","2024-07-31"],["2024-09-01","2024-09-30"]]},{"no":"202","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/trust_relationship/","w":[["2024-07-01","2024-07-31"],["2024-09-01","2024-09-30"]]},{"no":"203","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/demand_white_coats/","w":[["2024-08-01","2024-08-31"],["2024-10-01","2024-10-31"]]},{"no":"204","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/custom_white_coat_order/","w":[["2024-08-01","2024-08-31"],["2024-10-01","2024-10-31"]]},{"no":"205","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/white_coat_heat_measures/","w":[["2024-08-01","2024-08-31"],["2024-10-01","2024-10-31"]]},{"no":"206","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/team_medical_care/","w":[["2024-09-01","2024-09-30"],["2024-11-01","2024-11-30"]]},{"no":"207","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/white_coat_size_points/","w":[["2024-10-01","2024-10-31"],["2024-12-01","2024-12-31"]]},{"no":"208","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/proper_washing_white_coats/","w":[["2024-10-01","2024-10-31"],["2024-12-01","2024-12-31"]]},{"no":"209","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/popular_medical_lab_coats/","w":[["2025-09-01","2025-09-30"],["2025-11-01","2025-11-30"]]},{"no":"210","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/key_points_for_successful_hospital_reconstruction/","w":[["2025-01-01","2025-01-31"],["2025-03-01","2025-03-31"]]},{"no":"211","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/types_of_lab_coats/","w":[["2025-02-01","2025-02-28"],["2025-04-01","2025-04-30"]]},{"no":"212","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/order_embroidered_lab_coat/","w":[["2025-02-01","2025-02-28"],["2025-04-01","2025-04-30"]]},{"no":"213","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/nurses_clothes_different_colors/","w":[["2025-03-01","2025-03-31"],["2025-05-01","2025-05-31"]]},{"no":"214","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/measures_to_prevent_see_through/","w":[["2025-04-01","2025-04-30"],["2025-06-01","2025-06-30"]]},{"no":"215","cat":"コラム","url":"https://medical.onward-cd.co.jp/column/nursing_work_style_reform/","w":[["2025-04-01","2025-04-30"],["2025-06-01","2025-06-30"]]},{"no":"218","cat":"実績事例","url":"https://medical.onward-cd.co.jp/case/md.shinshu-u/","w":[["2026-10-01","2026-10-31"]]}],"IS":[{"no":"2","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/aeon/","w":[["2024-05-01","2024-05-31"]]},{"no":"3","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/toyota/","w":[["2024-05-01","2024-05-31"]]},{"no":"4","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/happy_bag","w":[["2024-06-01","2024-06-30"]]},{"no":"5","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/fancl/","w":[["2024-06-01","2024-06-30"]]},{"no":"6","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/toyoko_inn/","w":[["2024-06-01","2024-06-30"]]},{"no":"7","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/felissimo/","w":[["2024-06-01","2024-06-30"]]},{"no":"8","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/fukoku/","w":[["2024-06-01","2024-06-30"]]},{"no":"9","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/ana/","w":[["2024-06-01","2024-06-30"]]},{"no":"72","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/sales_promotion_reason_escape_4/","w":[["2026-03-01","2026-03-31"],["2026-05-01","2026-05-31"]]},{"no":"73","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/lucky_bag_project_charm_implementation_points/","w":[["2026-05-01","2026-05-31"],["2026-07-01","2026-07-31"]]},{"no":"74","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/success_stories_by_industry","w":[["2025-12-01","2025-12-31"],["2026-02-01","2026-02-28"]]},{"no":"75","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/results_promotional_tools/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"76","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/coffret/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"77","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/ecovadis_acquisition/","w":[["2026-02-01","2026-02-28"],["2026-04-01","2026-04-30"]]},{"no":"83","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/meganetop/","w":[["2025-10-01","2025-10-31"]]},{"no":"84","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/takakibakery/","w":[["2025-11-01","2025-11-30"]]},{"no":"85","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/yakult_swallows/","w":[["2025-10-01","2025-10-31"]]},{"no":"86","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/aeon_carebears_promotion/","w":[["2025-10-01","2025-10-31"]]},{"no":"87","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/fujiofoodsystem/","w":[["2025-10-01","2025-10-31"]]},{"no":"88","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/pizzahut/","w":[["2025-10-01","2025-10-31"]]},{"no":"89","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/broncobilly/","w":[["2025-10-01","2025-10-31"]]},{"no":"90","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/takakibakery/","w":[["2025-11-01","2025-11-30"]]},{"no":"91","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/fancl_tricote/","w":[["2025-12-01","2025-12-31"]]},{"no":"96","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/novelty-planning-guide","w":[["2025-10-01","2025-10-31"],["2025-12-01","2025-12-31"]]},{"no":"97","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/ux-redesign","w":[["2025-10-01","2025-10-31"],["2025-12-01","2025-12-31"]]},{"no":"104","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/brand-experience-store-design/","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"107","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/tenkaippin/","w":[["2026-01-01","2026-01-31"]]},{"no":"108","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/fancl-2/","w":[["2026-04-01","2026-04-30"]]},{"no":"109","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/carp/","w":[["2026-03-01","2026-03-31"]]},{"no":"110","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/bridgestone/","w":[["2026-04-01","2026-04-30"]]},{"no":"111","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/cocoichi/","w":[["2026-04-01","2026-04-30"]]},{"no":"113","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/practical_knowledge_for_enterprise_companies/","w":[["2026-06-01","2026-06-30"],["2026-08-01","2026-08-31"]]},{"no":"118","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/novelty-brand-experience-design","w":[["2026-05-01","2026-05-31"],["2026-07-01","2026-07-31"]]},{"no":"123","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/novelty-design","w":[["2026-04-01","2026-04-30"],["2026-06-01","2026-06-30"]]},{"no":"142","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/sales-promotion-merchandise-strategy/","w":[["2026-06-01","2026-06-30"],["2026-08-01","2026-08-31"]]},{"no":"160","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/brand-goods-identity/","w":[["2026-08-01","2026-08-31"],["2026-10-01","2026-10-31"]]},{"no":"173","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/brand-quality-control-thinking/","w":[["2026-09-01","2026-09-30"],["2026-11-01","2026-11-30"]]},{"no":"189","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/brand-value-transmission-loss/","w":[["2026-10-01","2026-10-31"],["2026-12-01","2026-12-31"]]},{"no":"200","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/sustainability_activities/","w":[["2024-07-01","2024-07-31"],["2024-09-01","2024-09-30"]]},{"no":"201","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/sales_promotion_reason_escape_4/","w":[["2024-07-01","2024-07-31"],["2024-09-01","2024-09-30"]]},{"no":"202","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/inner_branding_case_study/","w":[["2024-12-01","2024-12-31"],["2025-02-01","2025-02-28"]]},{"no":"203","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/effect_of_staff_wear/","w":[["2024-11-01","2024-11-30"],["2025-01-01","2025-01-31"]]},{"no":"204","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/lucky_bag_project_charm_implementation_points/","w":[["2025-03-01","2025-03-31"],["2025-05-01","2025-05-31"]]},{"no":"212","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/promotional-goods-brand-touchpoint/","w":[["2026-11-01","2026-11-30"],["2027-01-01","2027-01-31"]]},{"no":"214","cat":"コラム","url":"https://solution.onward-cd.co.jp/column/insights-goods-3perspectives/","w":[["2026-11-01","2026-11-30"],["2027-01-01","2027-01-31"]]},{"no":"217","cat":"実績事例","url":"https://solution.onward-cd.co.jp/case/dennys","w":[["2026-11-01","2026-11-30"]]}]};
+// ▲ KPIPAGE_TARGETS ▲
+// ▲▲▲ コラム・実績事例の「ページ別の実績」の取得 ここまで ▲▲▲
