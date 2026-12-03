@@ -185,6 +185,10 @@ table.sh td.kb-1{background:#fef3c7;color:#92400e}
 table.sh td.kb-2{background:#dcfce7;color:#166534}
 table.sh td.kb-3{background:#fee2e2;color:#991b1b}
 table.sh td.kb-0.sel,table.sh td.kb-1.sel,table.sh td.kb-2.sel,table.sh td.kb-3.sel{background:#dce7f5}
+/* KPI達成の判定（W3）：kf＝施策の判定案（自動列）、ka＝KPIごとの実績セルの色 */
+table.sh td.kf-0{background:#dcfce7;color:#166534}table.sh td.kf-1{background:#fef3c7;color:#92400e}table.sh td.kf-2{background:#fee2e2;color:#991b1b}table.sh td.kf-3{background:#f1f5f9;color:#64748b}
+table.sh td.ka-ok{background:#ecfdf5}table.sh td.ka-ng{background:#fff1f2}
+table.sh td.kf-0.sel,table.sh td.kf-1.sel,table.sh td.kf-2.sel,table.sh td.kf-3.sel,table.sh td.ka-ok.sel,table.sh td.ka-ng.sel{background:#dce7f5}
 .sh-ro{padding:4px 6px;background:#f1f5f9;border-radius:4px;color:#475569;min-height:16px;white-space:pre-wrap;word-break:break-all}
 table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
 .sh-so{font-size:9px;margin-left:2px}
@@ -392,7 +396,7 @@ table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
       <label>期限</label><input type="date" id="pDue">
       <label>担当</label><input type="text" id="pOwner" placeholder="例：OW田中">
       <label><span class="step-badge">4</span>結果（後日）</label><input type="text" id="pResult" placeholder="実績値">
-      <label>判定</label><select id="pJudge" class="wide"><option value="">未評価</option><option>達成</option><option>一部達成</option><option>未達</option></select>
+      <label>判定</label><select id="pJudge" class="wide"><option value="">未評価</option><option>達成</option><option>一部達成</option><option>未達</option><option>判定不可</option></select>
       <label>振り返りメモ</label><textarea id="pMemo"></textarea>
     </div>
   </div>
@@ -1006,7 +1010,7 @@ const SH_NEW=[
  {label:'着手時値\n（自動）',f:'baseVal',t:'text',w:11,grp:'auto',ro:true},
  {label:'検証値\n（自動）',f:'verifyVal',t:'text',w:11,grp:'auto',ro:true},
  {label:'取得日\n（自動）',f:'verifyDate',t:'date',w:12,grp:'auto',ro:true},
- {label:'判定',f:'judge',t:'list',w:9,grp:'pdca',opts:['達成','未達']},
+ {label:'判定',f:'judge',t:'list',w:9,grp:'pdca',opts:['達成','一部達成','未達','判定不可']},
  {label:'次の一手',f:'nextAct',t:'long',w:30,grp:'pdca'},
  {label:'サイクル数',f:'cycleNo',t:'text',w:9,grp:'pdca'},
  {label:'元施策No\n（D列と連動）',f:'parentNo',t:'text',w:11,grp:'pdca'},
@@ -1022,8 +1026,11 @@ const SH_NEW=[
  {label:'終わり方',f:'endKind',t:'list',w:11,grp:'seiri',opts:['検証待ち','次の施策へ','完了','検証不要']},
  {label:'つながり\n確認',f:'tsunagiChk',t:'list',w:9,grp:'seiri',opts:['確認済み']},
  {label:'PDCA区分\n（自動）',f:'pdcaKubun',t:'text',w:11,grp:'seiri',ro:true},
- {label:'つながり\n（自動）',f:'tsunagari',t:'text',w:16,grp:'seiri',ro:true}];
-const SH_NEWC={pdca:{h1:'#C7D2FE',h2:'#4F46E5',name:'PDCA（追加）'},auto:{h1:'#C7D2FE',h2:'#64748b',name:'PDCA（追加）'},adopt:{h1:'#FDE68A',h2:'#B45309',name:'採否'},seiri:{h1:'#BBF7D0',h2:'#15803D',name:'PDCA整理'}};
+ {label:'つながり\n（自動）',f:'tsunagari',t:'text',w:16,grp:'seiri',ro:true},
+ /* KPI達成の判定（W3・2026-12-03）：右端にだけ追加。主KPIは人が選ぶ（空＝KPI①）。判定案は機械が出す（決めるのは人＝「判定」欄） */
+ {label:'主KPI',f:'mainKpi',t:'list',w:7,grp:'kpi',opts:['①','②','③','④','⑤','⑥','⑦','⑧']},
+ {label:'判定案\n（自動）',f:'kpiFlag',t:'text',w:15,grp:'kpi',ro:true}];
+const SH_NEWC={kpi:{h1:'#FBCFE8',h2:'#BE185D',name:'KPI達成'},pdca:{h1:'#C7D2FE',h2:'#4F46E5',name:'PDCA（追加）'},auto:{h1:'#C7D2FE',h2:'#64748b',name:'PDCA（追加）'},adopt:{h1:'#FDE68A',h2:'#B45309',name:'採否'},seiri:{h1:'#BBF7D0',h2:'#15803D',name:'PDCA整理'}};
 function shLetter(n){let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
 const SH={sheet:null,rows:[],cols:[],r:0,c:0,er:0,ec:0,editing:false,mode:null,composing:false,undo:[],redo:[],panel:false,panelRow:null,drag:false,dd:null,inited:false,pending:false};
 function shCols(biz){
@@ -1038,6 +1045,72 @@ function shColBy(f){return SH.cols.find(c=>c.f===f);}
 function shPx(w){return Math.round(w*7+5);}
 function shKsets(s){if(Array.isArray(s.kpiSets)&&s.kpiSets.length)return s.kpiSets;return(s.kpi||s.goal||s.actual)?[{kpi:s.kpi||null,goal:s.goal||null,actual:s.actual||null}]:[];}
 function shKsetHas(k){return !!(k&&(k.kpi||k.goal||k.actual||k.actualExtra));}
+/* ===== KPI達成/未達の判定（W3・2026-12-03 中島さん了承）=====
+   ・KPIごと（機械が自動）：実績÷目標で ◎達成（100%以上）／△未達／－判定不可（目標か実績が空・数として読めない・検証日が来ていない・目標が0）。
+     表示順位・CPMなどは小さいほど良いので、実績≦目標で達成。
+   ・施策の判定案（機械が案を出し、人が「判定」欄で決める）：主KPI（既定＝KPI①。人が変えられる）が達成→達成。主KPIが未達で、ほかの判定できるKPIの半数以上が達成→一部達成。それ以外→未達。
+     主KPIが判定不可、または判定できるKPIが1つもない→判定不可。目標が空のKPIは「判定不可」で、全体の件数（◎/判定できる数）に入れない。 */
+const KF_LOWER=/順位|CPM|CPA|CPC|直帰率|離脱率/;
+const KF_PROPS=['達成','一部達成','未達','判定不可'];
+function kfNum(v){
+  if(v==null)return null;
+  const t=String(v).trim().replace(/[０-９．，％]/g,c=>({'．':'.','，':',','％':'%'}[c]||String.fromCharCode(c.charCodeAt(0)-0xFEE0)));
+  const m=t.match(/^(-?\d[\d,]*(?:\.\d+)?)\s*(%|件|個|回|位|円|人|秒)?\s*(?:[（(][^）)\n]*[）)])?\s*$/);
+  return m?parseFloat(m[1].replace(/,/g,'')):null;
+}
+function kfDate(v){
+  const t=String(v||'').trim();if(!t)return null;
+  let m=t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);if(m)return new Date(+m[1],+m[2]-1,+m[3]);
+  m=t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/);if(m)return new Date(2000+(+m[3]),+m[1]-1,+m[2]);
+  return null;
+}
+function kfOne(s,k){
+  const low=KF_LOWER.test(k.kpi||''),has=x=>x!=null&&String(x).trim()!=='';
+  if(!has(k.goal))return {m:'－',why:'目標が空です'};
+  if(!has(k.actual))return {m:'－',why:'実績が空です'};
+  const g=kfNum(k.goal),a=kfNum(k.actual);
+  if(g==null)return {m:'－',why:'目標が数として読めません'};
+  if(a==null)return {m:'－',why:'実績が数として読めません'};
+  const cd=kfDate(s.check);if(cd&&cd>new Date())return {m:'－',why:'検証日（'+s.check+'）がまだ来ていません'};
+  if(g<=0)return {m:'－',why:'目標が0です'};
+  if(low){if(a<=0)return {m:'－',why:'実績が0です（取得できていない可能性）'};return {m:a<=g?'◎':'△',rate:g/a,why:'小さいほど良い指標'};}
+  return {m:a>=g?'◎':'△',rate:a/g,why:''};
+}
+function kfEval(s){
+  const sets=shKsets(s),rows=sets.map((k,i)=>({i,k,r:shKsetHas(k)?kfOne(s,k):null}));
+  const live=rows.filter(x=>x.r&&x.r.m!=='－'),ok=live.filter(x=>x.r.m==='◎').length;
+  let mi=SH_KMARK.indexOf(s.mainKpi);if(mi<0)mi=0;
+  const main=rows[mi]&&rows[mi].r;
+  let prop;
+  if(!live.length||!main||main.m==='－')prop='判定不可';
+  else if(main.m==='◎')prop='達成';
+  else{const oth=live.filter(x=>x.i!==mi);prop=(oth.length&&oth.filter(x=>x.r.m==='◎').length*2>=oth.length)?'一部達成':'未達';}
+  return {rows,live:live.length,ok,mi,prop,any:rows.some(x=>x.r&&(x.k.goal||x.k.actual))};
+}
+function kfText(s){
+  if(s.status==='候補')return '';
+  const e=kfEval(s);if(!e.any)return '';
+  return e.prop+(e.live?'（'+e.ok+'/'+e.live+'）':'');
+}
+function kfRefreshRow(s){SH.cols.forEach(c=>{if(c.f==='kpiFlag'||/^k\d\.actual$/.test(c.f))shRefreshCell(s,c);});}
+function kfPanelHtml(s){
+  if(s.status==='候補')return '';
+  const e=kfEval(s);
+  const body=e.rows.filter(x=>x.r).map(x=>{
+    const r=x.r,col=r.m==='◎'?'#166534':(r.m==='△'?'#991b1b':'#64748b');
+    return `<tr><td>${SH_KMARK[x.i]}${x.i===e.mi?'★':''}</td><td>${escHtml(x.k.kpi||'')}</td><td>${escHtml(x.k.goal||'')}</td><td>${escHtml(x.k.actual||'')}</td><td style="color:${col};font-weight:700" title="${escHtml(r.why||'')}">${r.m}${r.rate!=null?' '+Math.round(r.rate*100)+'%':''}</td></tr>`;
+  }).join('');
+  if(!body)return '';
+  return `<div class="sh-psec" style="background:#FBCFE8">KPIの達成状況（自動）</div>
+    <table class="kf-tbl" style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr style="text-align:left;color:#64748b"><th>No</th><th>KPI</th><th>目標</th><th>実績</th><th>判定</th></tr></thead><tbody>${body}</tbody></table>
+    <div class="muted" style="font-size:11px;margin:4px 0">★＝主KPI（「主KPI」欄で変えられます。空なら①）。－の上にカーソルを置くと理由が出ます。</div>
+    <div style="font-size:12px;margin:4px 0">判定案：<b>${escHtml(kfText(s))||'—'}</b>　<button class="btn btn-ghost btn-sm" onclick="kfUseProposal()" title="「判定」欄に判定案を入れます（あとから変えられます）">判定案を「判定」欄に入れる</button></div>`;
+}
+function kfUseProposal(){
+  const s=SH.panelRow||SH.rows[SH.r];if(!s)return;
+  const e=kfEval(s),c=shColBy('judge');if(!c)return;
+  shApply([{s,c,v:e.prop}]);toast('判定を「'+e.prop+'」にしました');
+}
 /* ===== PDCA整理（2026-11-26 中島さん承認）：元施策（複数）・終わり方・PDCA区分 =====
    ・元施策＝Excelの「関連施策No.」（D列）を正とする。複数は「,」区切り（例：178,180）。候補の「親施策No」(parentNo) は、D列と同じ内容にそろえる。
    ・区分は「終わり方」（人が入れる）とつながりから自動で決まる（共通資料の停滞検知・今週やることの土台）。 */
@@ -1303,7 +1376,7 @@ function seiriRender(){
   const kp=shKsets(s).filter(shKsetHas).map(k=>[k.kpi,k.goal&&('目標 '+k.goal),k.actual&&('実績 '+k.actual),k.actualExtra&&('実績(追加) '+k.actualExtra)].filter(Boolean).join('／')).join('\n');
   const nums=[s.columnNo&&('コラム '+s.columnNo),s.mailNo&&('メルマガ '+s.mailNo),s.wpNo&&('WP '+s.wpNo),s.jireiCompany&&('事例 '+s.jireiCompany)].filter(Boolean).join('　');
   const left=`<div class="sr-col"><div style="font-size:14px;font-weight:700;margin-bottom:6px">${escHtml(labelOf(s,SR.biz))}　<span class="sr-pill" style="background:#e2e8f0" title="施策管理表の「状態」">${isCand?'候補（採否待ち）':escHtml(s.status||'（状態なし）')}</span> ${isCand?'':`<span class="sr-pill" style="background:${kbi>=0?SR_KBC[kbi]:'#e2e8f0'}" title="進み具合（PDCA区分）。終わり方とつながりから自動で決まります">進み具合：${escHtml(kb)}</span>`}${seiriDone(s)?' <span class="sr-pill" style="background:#16a34a;color:#fff">整理済み</span>':''}</div>
-    <div class="sr-kv">${kv('施策No.',isCand?'なし（候補は、採用したときに付きます）':s.no)}${isCand?kv('候補ID',s.originId):''}${kv('施策内容',s.naiyo)}${kv('課題・目的',s.mokuteki)}${kv('大分類',s.daibunrui)}${kv('手法',s.method)}${kv('施策種類',s.cat)}${kv('コンテンツ',nums)}${kv('担当',s.tanto)}${kv('着手日',s.startDate)}${kv('公開/実施日',s.release)}${kv('検証日',s.check)}${kv('KPI・実績',kp)}${kv('判定',s.judge)}${kv('次の一手',s.nextAct)}${isCand?kv('根拠',s.evidence)+kv('根拠の強さ',s.evidenceLevel)+kv('提案日',s.proposedDate):''}${kv('終わり方',s.endKind)}</div>
+    <div class="sr-kv">${kv('施策No.',isCand?'なし（候補は、採用したときに付きます）':s.no)}${isCand?kv('候補ID',s.originId):''}${kv('施策内容',s.naiyo)}${kv('課題・目的',s.mokuteki)}${kv('大分類',s.daibunrui)}${kv('手法',s.method)}${kv('施策種類',s.cat)}${kv('コンテンツ',nums)}${kv('担当',s.tanto)}${kv('着手日',s.startDate)}${kv('公開/実施日',s.release)}${kv('検証日',s.check)}${kv('KPI・実績',kp)}${kv('判定',s.judge)}${isCand?'':kv('判定案（自動）',kfText(s))}${kv('次の一手',s.nextAct)}${isCand?kv('根拠',s.evidence)+kv('根拠の強さ',s.evidenceLevel)+kv('提案日',s.proposedDate):''}${kv('終わり方',s.endKind)}</div>
     ${SR.ser.length?`<h4>同じシリーズの施策（同じコラム／メルマガ／WP／事例）</h4>${SR.ser.map((r,k)=>`<div class="sr-chip"><div class="t">${seiriLine(r)}</div><button class="btn btn-ghost btn-sm" onclick="seiriAct('par','ser',${k})" title="この施策を元施策に追加">元施策に</button></div>`).join('')}`:''}</div>`;
   const parHtml=par.nos.map(n=>{const r=seiriFind(SR.biz,n);return `<div class="sr-chip"><div class="t">${r?seiriLine(r):`<b>No.${escHtml(n)}</b> <span class="sub">（この事業に見つかりません）</span>`}</div><span class="x" title="元施策から外す" onclick="seiriRemovePar('${escHtml(n)}')">✕</span></div>`;}).join('')
     +par.ng.map(n=>`<div class="sr-chip ng"><div class="t"><b>「${escHtml(n)}」</b><div class="sub">番号として読めません。元の記入のまま残しています（要確認）</div></div><span class="x" title="外す" onclick="seiriRemovePar('${escHtml(n)}')">✕</span></div>`).join('');
@@ -1340,7 +1413,7 @@ function seiriRender(){
   ft.innerHTML=nav+'<span style="flex:1;min-width:10px"></span>'+acts+`<span class="muted" style="font-size:11px;width:100%">キー操作：<kbd>←</kbd><kbd>→</kbd> 前後／<kbd>1</kbd>〜<kbd>5</kbd> 決める／<kbd>Esc</kbd> 閉じる。決めた内容は自動で保存の下書きに入ります（右上の「💾 保存(JSON)」で保存）</span>`;
   if(SR.q)seiriQuery(SR.q);
 }
-function shGet(s,f){if(f==='pdcaKubun')return seiriKubun(s,SH.sheet);if(f==='tsunagari')return seiriLink(s,SH.sheet);const m=f.match(/^k(\d)\.(\w+)$/);if(m){const k=shKsets(s)[+m[1]];return k&&k[m[2]]!=null?String(k[m[2]]):'';}return s[f]==null?'':String(s[f]);}
+function shGet(s,f){if(f==='kpiFlag')return kfText(s);if(f==='pdcaKubun')return seiriKubun(s,SH.sheet);if(f==='tsunagari')return seiriLink(s,SH.sheet);const m=f.match(/^k(\d)\.(\w+)$/);if(m){const k=shKsets(s)[+m[1]];return k&&k[m[2]]!=null?String(k[m[2]]):'';}return s[f]==null?'':String(s[f]);}
 function shSetRaw(s,f,v){
   v=(v===''||v==null)?null:v;
   const m=f.match(/^k(\d)\.(\w+)$/);
@@ -1398,7 +1471,9 @@ function shCellHtml(s,c,ci,ri){
   /* 候補で「根拠」が空、または「根拠の強さ」が弱い → 黄色で目立たせる */
   const warn=(c.f==='evidence'&&s.status==='候補'&&!String(s.evidence||'').trim())||(c.f==='evidenceLevel'&&String(s.evidenceLevel||'').startsWith('弱い'));
   const kb=c.f==='pdcaKubun'?SEIRI_KB.indexOf(d):-1;
-  return `<td class="${ci===0?'c0':''}${c.ro?' ro':''}${kb>=0?' kb-'+kb:''}${warn?' warn':''}${s.deleteFlag?' del':''}" data-r="${ri}" data-c="${ci}"${d.length>8?` title="${escHtml(d)}"`:''}>${inner}</td>`;
+  const kf=c.f==='kpiFlag'?KF_PROPS.indexOf(d.replace(/（.*$/,'')):-1;
+  let ka='';if(/^k\d\.actual$/.test(c.f)&&d!==''){const e=kfOne(s,shKsets(s)[+c.f[1]]||{});ka=e.m==='◎'?' ka-ok':(e.m==='△'?' ka-ng':'');}
+  return `<td class="${ci===0?'c0':''}${c.ro?' ro':''}${kb>=0?' kb-'+kb:''}${kf>=0?' kf-'+kf:''}${ka}${warn?' warn':''}${s.deleteFlag?' del':''}" data-r="${ri}" data-c="${ci}"${d.length>8?` title="${escHtml(d)}"`:''}>${inner}</td>`;
 }
 function renderShisakuSheet(keepRows){
   if(!SH.inited)shInit();
@@ -1515,7 +1590,7 @@ function shRefreshCell(s,c){
   const ri=SH.rows.indexOf(s),ci=SH.cols.indexOf(c);if(ri<0||ci<0)return;
   const el=shCell(ri,ci);if(!el)return;
   const tmp=document.createElement('table');tmp.innerHTML='<tbody><tr>'+shCellHtml(s,c,ci,ri)+'</tr></tbody>';
-  const nt=tmp.rows[0].cells[0];el.innerHTML=nt.innerHTML;el.classList.toggle('warn',nt.classList.contains('warn'));[...el.classList].filter(x=>x.startsWith('kb-')).forEach(x=>el.classList.remove(x));nt.classList.forEach(x=>{if(x.startsWith('kb-'))el.classList.add(x);});if(nt.title)el.title=nt.title;else el.removeAttribute('title');
+  const nt=tmp.rows[0].cells[0];el.innerHTML=nt.innerHTML;el.classList.toggle('warn',nt.classList.contains('warn'));[...el.classList].filter(x=>/^(kb|kf|ka)-/.test(x)).forEach(x=>el.classList.remove(x));nt.classList.forEach(x=>{if(/^(kb|kf|ka)-/.test(x))el.classList.add(x);});if(nt.title)el.title=nt.title;else el.removeAttribute('title');
 }
 /* changes:[{s,c,v}]。opts.fromPanel=true のときは詳細パネルを描き直さない（入力中のフォーカスを保つ） */
 function shApply(changes,opts){
@@ -1537,6 +1612,7 @@ function shApply(changes,opts){
     }
   }
   if(batch.some(b=>SEIRI_FIELDS.includes(b.f)))seiriRefreshCells();
+  new Set(batch.filter(b=>/^k\d\.|^(check|mainKpi|status)$/.test(b.f)).map(b=>b.s)).forEach(kfRefreshRow);
   if(blocked)toast('グレーの列は直接入力できません（自動列は機械が入力／採否は詳細パネルのボタンで操作します）');
   if(!batch.length)return 0;
   SH.undo.push(batch);if(SH.undo.length>300)SH.undo.shift();SH.redo=[];
@@ -1557,6 +1633,7 @@ function shUndo(redo){
   }
   to.push(b);markUnsaved();
   if(b.some(x=>SEIRI_FIELDS.includes(x.f)))seiriRefreshCells();
+  new Set(b.filter(x=>x.s&&/^k\d\.|^(check|mainKpi|status)$/.test(x.f)).map(x=>x.s)).forEach(kfRefreshRow);
   if(structural||b.some(x=>x.f==='adopt'))renderShisakuSheet();
   else{const first=b[0];const ri=SH.rows.indexOf(first.s),ci=SH.cols.findIndex(cc=>cc.f===first.f);if(ri>=0&&ci>=0){shSelect(ri,ci);shEnsureVisible(ri,ci);}else shPaintSel();SH.panelRow=null;if(SH.panel)shRenderPanel();}
   toast(redo?'やり直しました':'元に戻しました');
@@ -1751,6 +1828,7 @@ function shRenderPanel(){
     ${isCand?adoptHtml:''}
     <div class="sh-psec" style="background:#e0e7ff">PDCA（Check・Act）</div>
     <div class="sh-pf"><label>施策タイプ</label><div><select id="shType"><option value="">（未設定）</option><option ${type==='単発完了型'?'selected':''}>単発完了型</option><option ${type==='継続改善型'?'selected':''}>継続改善型</option></select></div></div>
+    ${kfPanelHtml(s)}
     ${pd.length?pd.map(x=>`<div class="sh-pdca"><b>${escHtml(x.date||'')}</b>　判定：${escHtml(x.judge||'—')}　期限：${escHtml(x.due||'—')}<br>結果：${escHtml(trunc(x.result||'—',60))}<br>次の一手：${escHtml(trunc(x.act||'—',60))}<div style="text-align:right"><button class="btn btn-ghost btn-sm" onclick="editPdca('${escHtml(String(x.id)).replace(/'/g,"\\'")}')">開く・編集</button></div></div>`).join(''):'<div class="muted" style="font-size:11px;margin:6px 0">この施策のPDCA記録はまだありません</div>'}
     <button class="btn btn-ghost btn-sm" onclick="openPdcaFrom('${biz}','${qno}')">＋この施策のPDCAを記録</button>
     <button class="btn btn-ghost btn-sm" onclick="shAddCandidateRow(SH.panelRow)" title="この施策を親とする候補の行を、シートの最終行に追加します">＋次サイクルの候補を追加</button>
@@ -1962,7 +2040,7 @@ function renderBoard(){
     cols[st].push({type:'shisaku',biz:s.biz,no:(s.no||''),cat:s.cat,title:s.naiyo||s.mokuteki,meta:`No.${s.no||'-'} ${s.status||''} ${s.check?('検証:'+s.check):(s.release?('実施:'+s.release):'')}`,kpi:s.kpi,release:s.release,check:s.check,status:s.status,stage:st,forced:forcedA,autoTag:(autoAct&&f!==true)});});
   DATA.newShisaku.forEach(n=>{if(!bizList().includes(n.biz))return;if(!catOK(n.cat))return;cols.P.push({type:'new',id:n.id,biz:n.biz,cat:n.cat,title:'【新規施策】'+(n.name||''),meta:(n.no?('No.'+n.no):'No未割当'),kpi:''});});
   DATA.pdca.forEach(p=>{if(!bizList().includes(p.biz))return;if(catF&&catF!=='(全カテゴリ)'&&p.cat!==catF)return;
-    const st=p.judge?'A':'C';const suc=p.successorName?('→引継:'+trunc(p.successorName,16)):(p.successorNo?('→引継No.'+p.successorNo):'');
+    const st=(p.judge&&p.judge!=='判定不可')?'A':'C';const suc=p.successorName?('→引継:'+trunc(p.successorName,16)):(p.successorNo?('→引継No.'+p.successorNo):'');
     cols[st].push({type:'pdca',id:p.id,biz:p.biz,cat:p.cat,title:'【改善案】'+(p.act||p.issue||''),meta:`${p.date} ${p.judge||'検証中'} ${suc}`,kpi:p.kpi,reflected:!!p.reflected,stage:st});});
   const names={P:['Plan 計画','pc-P'],D:['Do 実行中','pc-D'],C:['Check 検証（施策完了→検証）','pc-C'],A:['Act 改善完了','pc-A']};
   const board=document.getElementById('pdcaBoard');board.innerHTML='';
@@ -2179,7 +2257,7 @@ function mergeShisakuImport(biz,importedRecs){
   return conflicts;
 }
 /* Excelにない、アプリだけで持つ項目（Excel版で置き換えても消さない） */
-const SHISAKU_APP_ONLY_KEYS=['shisakuType','originId','targetUrl','verifyKind','baseVal','verifyVal','verifyDate','judge','nextAct','cycleNo','parentNo','proposedFrom','proposedDate','evidence','evidenceLevel','adopt','adoptReason','adoptDate','adoptBy','candAt','candVer','endKind','tsunagiChk','noFixed'];
+const SHISAKU_APP_ONLY_KEYS=['shisakuType','originId','targetUrl','verifyKind','baseVal','verifyVal','verifyDate','judge','mainKpi','nextAct','cycleNo','parentNo','proposedFrom','proposedDate','evidence','evidenceLevel','adopt','adoptReason','adoptDate','adoptBy','candAt','candVer','endKind','tsunagiChk','noFixed'];
 function shisakuAppOnly(rec){const o={};if(rec)SHISAKU_APP_ONLY_KEYS.forEach(k=>{if(rec[k]!=null)o[k]=rec[k];});return o;}
 let PENDING_CONFLICTS=[];
 function kpiSetsKey(rec){const a=(rec.kpiSets||[]).map(x=>[x.kpi||null,x.goal||null,x.actual||null,x.actualExtra||null]);while(a.length&&a[a.length-1].every(v=>v==null))a.pop();return JSON.stringify(a);}
