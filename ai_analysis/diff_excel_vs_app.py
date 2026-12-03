@@ -11,6 +11,7 @@
   ・Excelが新しい＝アプリの値は基準のまま、Excelだけ変わった → 反映してよい（--apply で反映）
   ・アプリで変更済み＝Excelの値は基準のまま、アプリだけ変わった → アプリを残す（反映しない）
   ・アプリが空欄（Excelに値あり）＝アプリは変えたのではなく取り込めていないだけ → Excelの値で埋める（--apply で反映）
+  ・Excelが空欄（アプリに値あり）＝アプリの値を残す（Excelで消えた値をアプリでは消さない）
   ・両方変更／基準なし＝人が判断する → 反映しない（CSVに残す）
   基準の Excel の UN シートは「⑥」の文字化け（4→⑥）があるので、比べる前に ⑥ を 4 に戻す。
 使い方：
@@ -142,6 +143,8 @@ def main():
                         kind = '両方変更（要判断）'
                     if xv and not av and kind in ('アプリで変更済み', '基準なし（要判断）'):
                         kind = 'アプリが空欄（Excelで埋める）'   # アプリは変えたのではなく、まだ取り込めていない
+                    if not xv and av and kind == 'Excelが新しい':
+                        kind = 'Excelが空欄（アプリの値を残す）'   # Excelで消された値は、アプリでは消さない（人が見て決める）
                     broken = f in DATE_F and re.search(r'上午|下午', str(s.get(f) or ''))
                     summ[(b, kind)] += 1
                     rows.append([b, n, label, xv or '', av or '', (bv or '') if bv_row else '（なし）', kind + ('（アプリの日付が壊れている）' if broken else '')])
