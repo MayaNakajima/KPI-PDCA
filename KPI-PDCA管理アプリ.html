@@ -213,6 +213,7 @@ table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
 #shPanel{width:390px;border-left:1px solid #c6c6c6;overflow:auto;background:#fafafa;padding:10px 12px;font-size:12px;flex-shrink:0;box-sizing:border-box}
 .sh-ptitle{font-weight:700;font-size:14px;color:var(--navy);display:flex;align-items:center;gap:6px}
 .sh-psec{font-weight:700;margin:12px 0 6px;padding:3px 6px;border-radius:4px;color:#000}
+.sh-relq{width:100%;box-sizing:border-box;margin:2px 0 4px;padding:4px 6px;font-size:12px;border:1px solid #cbd5e1;border-radius:4px}
 .sh-pf{display:grid;grid-template-columns:118px 1fr;gap:4px 8px;align-items:start}
 .sh-pf>label{font-size:11px;color:var(--muted);padding-top:5px;word-break:break-all}
 .sh-pf input,.sh-pf textarea,.sh-pf select{width:100%;font-size:12px;padding:3px 5px;border:1px solid #cbd5e1;border-radius:4px;box-sizing:border-box;font-family:inherit}
@@ -1029,8 +1030,11 @@ const SH_NEW=[
  {label:'つながり\n（自動）',f:'tsunagari',t:'text',w:16,grp:'seiri',ro:true},
  /* KPI達成の判定（W3・2026-12-03）：右端にだけ追加。主KPIは人が選ぶ（空＝KPI①）。判定案は機械が出す（決めるのは人＝「判定」欄） */
  {label:'主KPI',f:'mainKpi',t:'list',w:7,grp:'kpi',opts:['①','②','③','④','⑤','⑥','⑦','⑧']},
- {label:'判定案\n（自動）',f:'kpiFlag',t:'text',w:15,grp:'kpi',ro:true}];
-const SH_NEWC={kpi:{h1:'#FBCFE8',h2:'#BE185D',name:'KPI達成'},pdca:{h1:'#C7D2FE',h2:'#4F46E5',name:'PDCA（追加）'},auto:{h1:'#C7D2FE',h2:'#64748b',name:'PDCA（追加）'},adopt:{h1:'#FDE68A',h2:'#B45309',name:'採否'},seiri:{h1:'#BBF7D0',h2:'#15803D',name:'PDCA整理'}};
+ {label:'判定案\n（自動）',f:'kpiFlag',t:'text',w:15,grp:'kpi',ro:true},
+ /* 関連施策（W4・2026-12-03）：元施策（D列・流れ）とは別の項目。向きがある（「Aの関連施策としてのB」＝Aの relTo に BのNoを入れる。複数は「,」区切り）。右端にだけ追加 */
+ {label:'関連施策No\n（この施策の）',f:'relTo',t:'text',w:13,grp:'rel'},
+ {label:'関連づけ元\n（自動）',f:'relFrom',t:'text',w:13,grp:'rel',ro:true}];
+const SH_NEWC={rel:{h1:'#FED7AA',h2:'#C2410C',name:'関連施策'},kpi:{h1:'#FBCFE8',h2:'#BE185D',name:'KPI達成'},pdca:{h1:'#C7D2FE',h2:'#4F46E5',name:'PDCA（追加）'},auto:{h1:'#C7D2FE',h2:'#64748b',name:'PDCA（追加）'},adopt:{h1:'#FDE68A',h2:'#B45309',name:'採否'},seiri:{h1:'#BBF7D0',h2:'#15803D',name:'PDCA整理'}};
 function shLetter(n){let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
 const SH={sheet:null,rows:[],cols:[],r:0,c:0,er:0,ec:0,editing:false,mode:null,composing:false,undo:[],redo:[],panel:false,panelRow:null,drag:false,dd:null,inited:false,pending:false};
 function shCols(biz){
@@ -1115,7 +1119,7 @@ function kfUseProposal(){
    ・元施策＝Excelの「関連施策No.」（D列）を正とする。複数は「,」区切り（例：178,180）。候補の「親施策No」(parentNo) は、D列と同じ内容にそろえる。
    ・区分は「終わり方」（人が入れる）とつながりから自動で決まる（共通資料の停滞検知・今週やることの土台）。 */
 var SEIRI_C=null;
-function seiriReset(){SEIRI_C=null;}
+function seiriReset(){SEIRI_C=null;REL_C=null;}
 /* 文字から施策Noを取り出す。区切りは , 、 ・ 空白など。区切りのない3桁×n（例：169175）は3桁ずつに分ける（その事業にあるNoのときだけ）。それ以外の4桁以上は「要確認」 */
 function seiriParse(txt,own,known){
   const nos=[],ng=[];
@@ -1160,10 +1164,10 @@ function seiriLink(s,biz){
   if(p.nos.length||p.ng.length)return '◀'+p.nos.join('・')+(p.ng.length?(p.nos.length?'・':'')+'？'+p.ng.join('・'):'')+(chk?'':'（未確認）');
   return chk?'🌱起点':'未確認';
 }
-const SEIRI_FIELDS=['kanren','parentNo','endKind','tsunagiChk','status','adopt','no'];
+const SEIRI_FIELDS=['kanren','parentNo','endKind','tsunagiChk','status','adopt','no','relTo'];
 function seiriRefreshCells(){
   seiriReset();
-  const cs=SH.cols.filter(c=>c.f==='pdcaKubun'||c.f==='tsunagari');
+  const cs=SH.cols.filter(c=>c.f==='pdcaKubun'||c.f==='tsunagari'||c.f==='relFrom');
   if(!cs.length)return;
   SH.rows.forEach(s=>cs.forEach(c=>shRefreshCell(s,c)));
 }
@@ -1413,7 +1417,7 @@ function seiriRender(){
   ft.innerHTML=nav+'<span style="flex:1;min-width:10px"></span>'+acts+`<span class="muted" style="font-size:11px;width:100%">キー操作：<kbd>←</kbd><kbd>→</kbd> 前後／<kbd>1</kbd>〜<kbd>5</kbd> 決める／<kbd>Esc</kbd> 閉じる。決めた内容は自動で保存の下書きに入ります（右上の「💾 保存(JSON)」で保存）</span>`;
   if(SR.q)seiriQuery(SR.q);
 }
-function shGet(s,f){if(f==='kpiFlag')return kfText(s);if(f==='pdcaKubun')return seiriKubun(s,SH.sheet);if(f==='tsunagari')return seiriLink(s,SH.sheet);const m=f.match(/^k(\d)\.(\w+)$/);if(m){const k=shKsets(s)[+m[1]];return k&&k[m[2]]!=null?String(k[m[2]]):'';}return s[f]==null?'':String(s[f]);}
+function shGet(s,f){if(f==='kpiFlag')return kfText(s);if(f==='pdcaKubun')return seiriKubun(s,SH.sheet);if(f==='tsunagari')return seiriLink(s,SH.sheet);if(f==='relFrom')return relFromText(s,SH.sheet);const m=f.match(/^k(\d)\.(\w+)$/);if(m){const k=shKsets(s)[+m[1]];return k&&k[m[2]]!=null?String(k[m[2]]):'';}return s[f]==null?'':String(s[f]);}
 function shSetRaw(s,f,v){
   v=(v===''||v==null)?null:v;
   const m=f.match(/^k(\d)\.(\w+)$/);
@@ -1831,8 +1835,8 @@ function shRenderPanel(){
     ${kfPanelHtml(s)}
     ${pd.length?pd.map(x=>`<div class="sh-pdca"><b>${escHtml(x.date||'')}</b>　判定：${escHtml(x.judge||'—')}　期限：${escHtml(x.due||'—')}<br>結果：${escHtml(trunc(x.result||'—',60))}<br>次の一手：${escHtml(trunc(x.act||'—',60))}<div style="text-align:right"><button class="btn btn-ghost btn-sm" onclick="editPdca('${escHtml(String(x.id)).replace(/'/g,"\\'")}')">開く・編集</button></div></div>`).join(''):'<div class="muted" style="font-size:11px;margin:6px 0">この施策のPDCA記録はまだありません</div>'}
     <button class="btn btn-ghost btn-sm" onclick="openPdcaFrom('${biz}','${qno}')">＋この施策のPDCAを記録</button>
-    <button class="btn btn-ghost btn-sm" onclick="shAddCandidateRow(SH.panelRow)" title="この施策を親とする候補の行を、シートの最終行に追加します">＋次サイクルの候補を追加</button>
-    ${grpF('PDCAの記入項目（アプリで追加）','#C7D2FE',c=>c.isNew&&c.grp!=='adopt'&&c.grp!=='seiri'&&c.f!=='shisakuType')}
+    ${relPanelHtml(s,biz)}
+    ${grpF('PDCAの記入項目（アプリで追加）','#C7D2FE',c=>c.isNew&&c.grp!=='adopt'&&c.grp!=='seiri'&&c.grp!=='rel'&&c.f!=='shisakuType')}
     ${grpF('PDCA整理（元施策・終わり方）','#BBF7D0',c=>c.grp==='seiri')}
     <div class="muted" style="font-size:11px;margin:2px 0 6px">元施策は「元施策No」に「,」区切りで複数入れます（D列の「関連施策No.」にも同じ内容が入ります）。区分は、終わり方とつながりから自動で決まります。</div>
     ${isCand?'':adoptHtml}
@@ -1846,6 +1850,103 @@ function shRenderPanel(){
     if(ts.value==='継続改善型'){toast('継続改善型にしました。続けてPDCAを記録してください');openPdcaFrom(biz,no);}
     else toast(ts.value?('施策タイプ：'+ts.value):'施策タイプを未設定にしました');
   };
+}
+/* ===== 関連施策・次の施策（W4・2026-12-03 中島さん確認） =====
+   ・関連施策＝流れ（元施策＝D列）とは別の項目。向きがある：「Aの関連施策としてのB」＝Aが関連づけた先B（Aの relTo にBのNo）。
+     Cから関連づけされたAは「Cの関連施策としてのA」（Cの relTo にAのNo）。関連づけた側の relTo にだけ持ち、相手の画面にも表示する。
+   ・PDCA区分・停滞検知は元施策（D列）だけを使う（関連施策は使わない）。
+   ・次の施策＝元施策の逆向き。次の施策Bを選ぶと、Bの元施策（D列）に、この施策のNoを足す。 */
+var REL_C=null;
+function relInfo(biz){
+  if(!REL_C)REL_C={};
+  if(REL_C[biz])return REL_C[biz];
+  const rows=(DATA.shisaku&&DATA.shisaku[biz])||[];
+  const known=new Set(rows.filter(s=>!s.deleteFlag&&s.no!=null&&String(s.no).trim()!=='').map(s=>String(s.no).trim()));
+  const to=new Map(),from={};
+  rows.forEach(s=>{
+    if(s.deleteFlag)return;
+    const r=seiriParse(s.relTo,s.no,known);to.set(s,r);
+    r.nos.forEach(n=>{(from[n]=from[n]||[]).push(s);});
+  });
+  return REL_C[biz]={known,to,from};
+}
+function relToOf(s,biz){return relInfo(biz).to.get(s)||{nos:[],ng:[]};}
+function relFromRows(s,biz){const n=String(s.no==null?'':s.no).trim();return n?(relInfo(biz).from[n]||[]).filter(x=>x!==s):[];}
+function relFromText(s,biz){return relFromRows(s,biz).map(x=>(x.no!=null&&String(x.no).trim()!=='')?x.no:('候補'+(x.originId||''))).join('・');}
+function relSetTo(a,nos,ng){shApply([{s:a,c:shColBy('relTo'),v:nos.concat(ng||[]).join(',')}]);}
+function relAddTo(a,n){const p=relToOf(a,SH.sheet),nos=p.nos.slice();if(nos.includes(n)){toast('すでに設定されています');return false;}nos.push(n);relSetTo(a,nos,p.ng);return true;}
+function relDelTo(a,n){const p=relToOf(a,SH.sheet),nos=p.nos.filter(x=>x!==n);relSetTo(a,nos,p.ng.filter(x=>x!==n));}
+function nextRows(s,biz){return seiriChildren(s,biz);}
+function nextAddParent(c,own){
+  const biz=SH.sheet,p=seiriParents(c,biz),nos=p.nos.slice();
+  if(nos.includes(own)){toast('すでに次の施策になっています');return false;}
+  nos.push(own);
+  const ch=[{s:c,c:shColBy('kanren'),v:nos.concat(p.ng).join(',')}];
+  if(!c.cycleNo){const mx=Math.max(...nos.map(n=>{const r=seiriFind(biz,n);return r?(parseInt(r.cycleNo,10)||1):1;}));ch.push({s:c,c:shColBy('cycleNo'),v:String(mx+1)});}
+  shApply(ch);return true;
+}
+function nextDelParent(c,own){const p=seiriParents(c,SH.sheet);shApply([{s:c,c:shColBy('kanren'),v:p.nos.filter(x=>x!==own).concat(p.ng).join(',')}]);}
+/* 詳細パネルの「関連施策」「次の施策」欄。候補（施策Noなし）は、自分のNoが要る操作（関連づけされる側・次の施策にする）ができない */
+function relPanelHtml(s,biz){
+  const own=String(s.no==null?'':s.no).trim(),isCand=s.status==='候補';
+  const toP=relToOf(s,biz),toRows=toP.nos.map(n=>seiriFind(biz,n)).filter(Boolean);
+  const frRows=relFromRows(s,biz),nxRows=nextRows(s,biz);
+  SH.relLists={rel:toRows,from:frRows,next:nxRows};SH.relRes={};
+  const chip=(r,kind,k,tip)=>`<div class="sr-chip"><div class="t">${seiriLine(r)}</div><button class="btn btn-ghost btn-sm" onclick="shRelJump('${kind}',${k})" title="この施策を選択します（いまの表示に出ているときだけ）">開く</button><span class="x" onclick="shRelDel('${kind}',${k})" title="${tip}">✕</span></div>`;
+  const pick=(kind,ph)=>`<input class="sh-relq" placeholder="${ph}" oninput="shRelSearch('${kind}',this.value)"><div id="shRelRes_${kind}"></div>`;
+  const noNo='<div class="muted" style="font-size:11px">この施策は施策Noがまだないため、この操作はできません（採用してNoが付いてから）</div>';
+  return `<div class="sh-psec" style="background:#FED7AA">次の施策（この施策の次につなぐ）</div>
+    <div class="muted" style="font-size:11px;margin:0 0 4px">「継続」にしたとき、次の施策を既存の施策から選べます。選ぶと、その施策の元施策（D列）にこの施策のNoが入ります。</div>
+    ${nxRows.length?nxRows.map((r,k)=>chip(r,'next',k,'次の施策から外す（その施策の元施策から、この施策を外します）')).join(''):'<div class="muted" style="font-size:11px;margin-bottom:4px">次の施策はまだありません</div>'}
+    ${own?pick('next','既存の施策を検索して、次の施策に選ぶ（No・内容・コラムNo など）'):noNo}
+    ${isCand?'':`<button class="btn btn-ghost btn-sm" onclick="shAddCandidateRow(SH.panelRow)" title="この施策を元施策とする候補の行を、「採否待ち」の最終行に追加します">＋新しく次の施策の候補を作る</button>`}
+    <div class="sh-psec" style="background:#FED7AA">関連施策（流れではないつながり）</div>
+    <div class="muted" style="font-size:11px;margin:0 0 4px">類似・並行・参考などの関連です。向きがあります：<b>この施策から関連づけた施策</b>は「この施策の関連施策」として、<b>他の施策から関連づけされた施策</b>は「相手の関連施策としてのこの施策」として、相手の画面にも出ます。元施策（流れ）とは別で、PDCA区分には使いません。</div>
+    <div style="font-weight:700;font-size:12px;margin:4px 0 2px">この施策から関連づけた施策（この施策の関連施策）</div>
+    ${toRows.length?toRows.map((r,k)=>chip(r,'rel',k,'関連づけを外す')).join(''):'<div class="muted" style="font-size:11px;margin-bottom:4px">まだありません</div>'}
+    ${toP.ng.length?`<div class="sr-chip ng"><div class="t">要確認のNo：${escHtml(toP.ng.join('・'))}（「関連施策No」欄で直してください）</div></div>`:''}
+    ${pick('rel','関連施策に加える施策を検索（No・内容など）')}
+    <div style="font-weight:700;font-size:12px;margin:8px 0 2px">他の施策から関連づけされた施策（相手の関連施策としてのこの施策）</div>
+    ${frRows.length?frRows.map((r,k)=>chip(r,'from',k,'関連づけを外す（相手の「関連施策No」から、この施策を外します）')).join(''):'<div class="muted" style="font-size:11px;margin-bottom:4px">まだありません</div>'}
+    ${own?pick('asrel','別の施策を検索して、この施策をその施策の関連施策に設定する（相手の画面を開かずに設定できます）'):noNo}`;
+}
+function shRelSearch(kind,q){
+  const el=document.getElementById('shRelRes_'+kind),s=SH.panelRow;if(!el||!s)return;
+  const t=String(q||'').trim().toLowerCase();
+  if(!t){el.innerHTML='';SH.relRes[kind]=[];return;}
+  const biz=SH.sheet,noq=t.replace(/^no\.?\s*/,''),own=String(s.no==null?'':s.no).trim();
+  /* 関連づけの相手はNoのある施策だけ。次の施策には、まだNoのない候補（元施策がこの施策のもの）も選べる */
+  const rows=seiriRows(biz).filter(r=>{
+    if(r===s)return false;
+    const rn=String(r.no==null?'':r.no).trim();
+    if(rn&&rn===own)return false;
+    if(kind!=='next'&&(r.status==='候補'||!rn))return false;
+    return rn===noq||[r.naiyo,r.mokuteki,r.cat,r.method,r.columnNo,r.mailNo,r.wpNo,r.jireiCompany].some(v=>v&&String(v).toLowerCase().includes(t));
+  }).slice(0,8);
+  SH.relRes[kind]=rows;
+  const lab={rel:'関連施策に加える',asrel:'この施策を相手の関連施策に設定',next:'次の施策に選ぶ'}[kind];
+  el.innerHTML=rows.map((r,k)=>`<div class="sr-chip"><div class="t">${seiriLine(r)}</div><button class="btn btn-ghost btn-sm" onclick="shRelPick('${kind}',${k})">${lab}</button></div>`).join('')||'<div class="muted" style="font-size:11px">見つかりません</div>';
+}
+function shRelPick(kind,k){
+  const s=SH.panelRow,r=((SH.relRes||{})[kind]||[])[k];if(!s||!r)return;
+  const biz=SH.sheet,own=String(s.no==null?'':s.no).trim(),rn=String(r.no==null?'':r.no).trim();
+  if(kind==='rel'){if(rn&&relAddTo(s,rn))toast(labelOf(s,biz)+' の関連施策に '+labelOf(r,biz)+' を加えました（相手の画面にも出ます）');}
+  else if(kind==='asrel'){if(own&&relAddTo(r,own))toast(labelOf(s,biz)+' を '+labelOf(r,biz)+' の関連施策に設定しました');}
+  else if(kind==='next'){if(own&&nextAddParent(r,own))toast(labelOf(r,biz)+' を '+labelOf(s,biz)+' の次の施策にしました（'+labelOf(r,biz)+'の元施策に入ります）');}
+}
+function shRelDel(kind,k){
+  const s=SH.panelRow,r=((SH.relLists||{})[kind]||[])[k];if(!s||!r)return;
+  const own=String(s.no==null?'':s.no).trim(),rn=String(r.no==null?'':r.no).trim();
+  if(kind==='rel'&&rn)relDelTo(s,rn);
+  else if(kind==='from'&&own)relDelTo(r,own);
+  else if(kind==='next'&&own)nextDelParent(r,own);
+  toast('外しました');
+}
+function shRelJump(kind,k){
+  const r=((SH.relLists||{})[kind]||[])[k];if(!r)return;
+  const ri=SH.rows.indexOf(r);
+  if(ri<0){toast('いまの表示（絞り込み・採否待ちの切替）には出ていません');return;}
+  const ci=Math.max(0,SH.c);shSelect(ri,ci);shEnsureVisible(ri,ci);
 }
 /* 採否（候補の行を 採用／非採用／保留 にする。理由は必須。採用→未着手、非採用→記録を残して完了、保留→候補のまま） */
 function shAdopt(kind){
@@ -2257,7 +2358,7 @@ function mergeShisakuImport(biz,importedRecs){
   return conflicts;
 }
 /* Excelにない、アプリだけで持つ項目（Excel版で置き換えても消さない） */
-const SHISAKU_APP_ONLY_KEYS=['shisakuType','originId','targetUrl','verifyKind','baseVal','verifyVal','verifyDate','judge','mainKpi','nextAct','cycleNo','parentNo','proposedFrom','proposedDate','evidence','evidenceLevel','adopt','adoptReason','adoptDate','adoptBy','candAt','candVer','endKind','tsunagiChk','noFixed'];
+const SHISAKU_APP_ONLY_KEYS=['shisakuType','originId','targetUrl','verifyKind','baseVal','verifyVal','verifyDate','judge','mainKpi','nextAct','cycleNo','parentNo','proposedFrom','proposedDate','evidence','evidenceLevel','adopt','adoptReason','adoptDate','adoptBy','candAt','candVer','endKind','tsunagiChk','noFixed','relTo'];
 function shisakuAppOnly(rec){const o={};if(rec)SHISAKU_APP_ONLY_KEYS.forEach(k=>{if(rec[k]!=null)o[k]=rec[k];});return o;}
 let PENDING_CONFLICTS=[];
 function kpiSetsKey(rec){const a=(rec.kpiSets||[]).map(x=>[x.kpi||null,x.goal||null,x.actual||null,x.actualExtra||null]);while(a.length&&a[a.length-1].every(v=>v==null))a.pop();return JSON.stringify(a);}
