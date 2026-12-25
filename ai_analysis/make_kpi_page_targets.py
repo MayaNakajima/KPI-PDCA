@@ -3,7 +3,7 @@
 コラム・実績事例の「ページ別の実績」を取る Apps Script（apps_script/dsp_dashboard_auto.gs の run_kpiPage_*）の対象を作る。
 
   対象：削除していない施策のうち、種類がコラム／実績事例で、「対象URL」と「公開日」があるもの
-  期間：検証期間【1】＝公開日+1か月の月初〜月末（コラム・実績事例）／【2】＝公開日+3か月の月初〜月末（コラムだけ）
+  期間：検証期間【1】＝公開日+1か月の月初〜月末（コラム・実績事例）／【2】＝公開日+3か月の月初〜月末（コラム・実績事例。実績事例は 2026-12-25 に追加：要件管理表の新フォーマット）
         （2026-11-30 に中島さんが共有したKPI設定ルール。past-shisaku-kpi-rule）
   使い方：
     python -I make_kpi_page_targets.py             … 案だけ（件数・書き出す内容の要約。.gs は書き換えない）
@@ -66,9 +66,7 @@ def main():
                 k = '%s %s：%s' % (b, cat, 'URLなし' if not url else '公開日なし')
                 skip[k] = skip.get(k, 0) + 1
                 continue
-            w = [month_window(rel, 1)]
-            if cat == 'コラム':
-                w.append(month_window(rel, 3))
+            w = [month_window(rel, 1), month_window(rel, 3)]
             targets[b].append({'no': str(s['no']), 'cat': cat, 'url': url, 'w': w})
     rep = []
     for b, lst in targets.items():

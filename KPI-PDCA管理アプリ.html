@@ -371,6 +371,7 @@ table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
         <button class="btn btn-ghost btn-sm" onclick="openBackupModal()">🗄 バックアップ設定</button>
         <button class="btn btn-ghost btn-sm" onclick="openNotifyModal()">🔔 通知設定</button>
         <span class="muted" style="font-size:11px">施策管理表の差分は「取込」から施策管理表.xlsx を選んで取り込みます（No.＋何件目かで突き合わせ）</span>
+        <div style="flex-basis:100%;font-size:12px;line-height:1.7;color:#7a4b00;background:#fff7e6;border:1px solid #f0d9a8;border-radius:6px;padding:8px 12px;margin-top:6px"><b>Excel 取込のときの注意</b>　KPI の並びは、アプリが新しい形です（要件管理表の新フォーマット。メルマガ：③メインCTAのみのクリック率・④クリック率 (CTR)／実績事例・WP：④以降を追加）。施策管理表（Excel）はまだ古い並びのため、取込で「KPIセット」が食い違いとして出たら、<b>アプリ採用</b>（項目ごとのときは KPIセット＝アプリ）を選んでください。Excel を選ぶと、メルマガの③が古い「クリック率」に戻ります。</div>
       </div>
     </div>
     <div class="sec-title" style="margin-bottom:6px">🗂️ データの直接入力</div>
@@ -479,6 +480,7 @@ table.sh a.sh-link{color:#1155cc;text-decoration:underline;cursor:pointer}
   <div class="modal-hd"><span>施策の競合解決（<span id="cfCount">0</span>件）</span><span style="cursor:pointer" onclick="closeConflictModal()">✕</span></div>
   <div class="modal-bd">
     <div class="section-note">Excel取込後にアプリ側でも更新されていた施策です。施策ごとに解決方法（Excel採用／アプリ採用／項目ごとにマージ／別施策として両方残す）を選択してください。</div>
+    <div style="font-size:12px;line-height:1.7;color:#7a4b00;background:#fff7e6;border:1px solid #f0d9a8;border-radius:6px;padding:8px 12px;margin:8px 0"><b>KPIセットの食い違いは「アプリ採用」</b>　KPI の並びは、アプリが新しい形です（要件管理表の新フォーマット。メルマガ：③メインCTAのみのクリック率・④クリック率 (CTR)／実績事例・WP：④以降を追加）。施策管理表（Excel）はまだ古い並びのため、取込で「KPIセット」が食い違いとして出たら、<b>アプリ採用</b>（項目ごとのときは KPIセット＝アプリ）を選んでください。Excel を選ぶと、メルマガの③が古い「クリック率」に戻ります。</div>
     <div id="cfList"></div>
   </div>
   <div class="modal-ft"><button class="btn btn-ghost" onclick="closeConflictModal()">後で（アプリ版のまま保留）</button><button class="btn btn-primary" onclick="applyConflictResolutions()">選択を適用</button></div>
@@ -3123,6 +3125,16 @@ async function syncLoadLatest(interactive){
   toast('Box の最新データを読み込みました'+(dirty?'（未保存の入力は残しています）':''));
   return true;
 }
+/* 起動時：候補を読み、保存先フォルダの最新を読む。下書きを復元していないとき、画面にあるのは内蔵の初期データで、入力ではない。
+   そのため未保存の扱いにせず、Box の内容で置き換える（読めないときは、初期データを基準にして、あとの入力だけを Box と合わせる） */
+async function syncBoot(){
+  try{await reloadCandidates();}catch(e){}
+  if(!SYNC.restored){document.getElementById('unsavedDot').classList.remove('on');try{localStorage.removeItem('kpiV2Draft');}catch(e){}}
+  let ok=false;try{ok=await syncLoadLatest(false);}catch(e){}
+  if(ok){try{await reloadCandidates();}catch(e){}return;}
+  if(!SYNC.restored&&!SYNC.base)syncSetBase(DATA);
+  syncBar(true);
+}
 function syncBar(on){
   let el=document.getElementById('syncBar');
   if(!on){if(el)el.style.display='none';return;}
@@ -3367,7 +3379,7 @@ function ksRenderFoot(){
 }
 
 /* ===== BOOT ===== */
-(function(){try{const d=localStorage.getItem('kpiV2Draft');if(d){const p=JSON.parse(d);if(confirm('前回の未保存データ（ドラフト）を復元しますか？\n「キャンセル」で初期データを表示')){DATA=p;setTimeout(()=>document.getElementById('unsavedDot').classList.add('on'),0);}}}catch(e){}ensureShisakuMasters();ensureNotifyConfig();initUI();renderAll();setTimeout(reloadCandidates,200);setTimeout(async()=>{let ok=false;try{ok=await syncLoadLatest(false);}catch(e){}if(!ok)syncBar(true);},600);})();
+(function(){try{const d=localStorage.getItem('kpiV2Draft');if(d){const p=JSON.parse(d);if(confirm('前回の未保存データ（ドラフト）を復元しますか？\n「キャンセル」で初期データを表示')){DATA=p;SYNC.restored=true;setTimeout(()=>document.getElementById('unsavedDot').classList.add('on'),0);}}}catch(e){}ensureShisakuMasters();ensureNotifyConfig();initUI();renderAll();setTimeout(syncBoot,200);})();
 </script>
 </body>
 </html>
