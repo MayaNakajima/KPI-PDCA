@@ -3176,7 +3176,7 @@ function ksBuild(){
 }
 function ksCur(){return KS.list[KS.i]||null;}
 function ksLoad(){
-  const s=ksCur();KS.q2='';KS.q3='';KS.res2=[];KS.res3=[];KS.need=0;KS.endManual=false;KS.end='';KS.editK=null;
+  const s=ksCur();KS.q2='';KS.q3='';KS.res2=[];KS.res3=[];KS.need=0;KS.endManual=false;KS.end='';KS.editK=null;KS.addK=false;
   if(!s){KS.type='';return;}
   const p=seiriParents(s,SR.biz),k=seiriChildren(s,SR.biz),has=p.nos.length||p.ng.length||k.length;
   KS.type=s.shisakuType||(has?'継続改善型':'');
@@ -3228,7 +3228,7 @@ function ksHelp(){
   <tr><th>続きもの</th><td>前の施策の結果を受けて行った施策、または、次の施策につながる施策</td></tr>
   <tr><th>前の施策</th><td>この施策のきっかけになった施策（施策管理表の「関連施策No.」と同じ欄に入ります）</td></tr>
   <tr><th>次の施策</th><td>この施策の結果を受けて行う施策。まだ無ければ「まだない」</td></tr>
-  <tr><th>成果を見るKPI</th><td>この施策がうまくいったかを判断する、いちばん大事な指標（主KPI）。達成・未達は目標と実績から自動で出ます。目標・実績が違うときは、その行の「数値を直す」で直せます（反映を押すと保存されます）</td></tr>
+  <tr><th>成果を見るKPI</th><td>この施策がうまくいったかを判断する、いちばん大事な指標（主KPI）。達成・未達は目標と実績から自動で出ます。目標・実績が違うときは、その行の「数値を直す」で直せます（反映を押すと保存されます）。KPI が入っていない施策や、指標を増やしたいときは「＋ KPIを足す」で足せます（指標名は一覧から選びます。一覧に無いときだけ「その他」で入力）</td></tr>
   <tr><th>終わり方</th><td>答えから自動で決まります。検証待ち＝結果待ち／次の施策へ＝続きがある・これから作る／完了＝やり切って終了／検証不要＝効果の検証をしない施策</td></tr></table>
   <h5>保存</h5>
   <div>「決定して次へ」を押すたびに、Box のデータへ自動で保存します。ほかの人が同時に作業していても、それぞれの入力を合わせて保存します。事業ごとに担当を分けると、同じ施策を2人で決めてしまう行き違いを防げます。</div>
@@ -3246,7 +3246,28 @@ function ksSetBiz(b){SR.biz=b;seiriReset();ksBuild();ksRender();}
 function ksSetType(t){KS.type=t;KS.need=0;ksRender();}
 function ksSetMain(m){KS.main=m;ksRender();}
 /* 質問4：KPIの目標・実績を、この画面で直す（ふだんは閉じている。直したいときだけ「数値を直す」で開く） */
-function ksEditK(i){KS.editK=(KS.editK===i?null:i);ksRender();if(KS.editK!=null){const el=document.getElementById('ksKGoal');if(el)el.focus();}}
+/* 質問4：KPI（指標名・目標・実績）を、この画面で足す。いま入っている組のうしろに足す（8組まで） */
+function ksAddK(){KS.addK=!KS.addK;KS.editK=null;ksRender();if(KS.addK){const el=document.getElementById('ksKSel');if(el)el.focus();}}
+function ksKNumOpen(){const n=document.getElementById('ksKNum'),b=document.getElementById('ksKNumBtn');if(n)n.style.display='inline-flex';if(b)b.style.display='none';const g=document.getElementById('ksKNewGoal');if(g)g.focus();}
+function ksKSelCh(){const sel=document.getElementById('ksKSel'),inp=document.getElementById('ksKNew');if(!sel||!inp)return;const o=sel.value==='__other__';inp.style.display=o?'':'none';if(o)inp.focus();else inp.value='';}
+function ksApplyAddK(){
+  const s=ksCur();if(!s)return;
+  const v=id=>{const el=document.getElementById(id);const x=el?String(el.value).trim():'';return x===''?null:x;};
+  const sel=v('ksKSel'),name=sel==='__other__'?v('ksKNew'):sel,g=v('ksKNewGoal'),a=v('ksKNewAct');
+  if(!name){toast(sel==='__other__'?'指標名を入力してください':'指標名を選んでください');const el=document.getElementById(sel==='__other__'?'ksKNew':'ksKSel');if(el)el.focus();return;}
+  if(!Array.isArray(s.kpiSets))s.kpiSets=[];
+  while(s.kpiSets.length&&!shKsetHas(s.kpiSets[s.kpiSets.length-1]))s.kpiSets.pop();
+  if(s.kpiSets.length>=SH_KMARK.length){toast('KPI は '+SH_KMARK.length+' 組までです');return;}
+  const k={kpi:kpiCanon(name),goal:g,actual:a};
+  s.kpiSets.push(k);
+  const i=s.kpiSets.length-1;
+  if(i===0){s.kpi=k.kpi;s.goal=g;s.actual=a;}
+  s.updatedAt=new Date().toISOString();
+  KS.addK=false;markUnsaved();ksRender();
+  toast(labelOf(s,SR.biz)+' に KPI '+SH_KMARK[i]+'「'+k.kpi+'」を足しました');
+  ksAutoSave();
+}
+function ksEditK(i){KS.addK=false;KS.editK=(KS.editK===i?null:i);ksRender();if(KS.editK!=null){const el=document.getElementById('ksKGoal');if(el)el.focus();}}
 function ksApplyK(i){
   const s=ksCur();if(!s||!Array.isArray(s.kpiSets)||!s.kpiSets[i])return;
   const v=id=>{const el=document.getElementById(id);const x=el?String(el.value).trim():'';return x===''?null:x;};
@@ -3367,9 +3388,13 @@ function ksRender(){
   const q3=q(3,showLinks?'':'off','次の施策はどれですか。',showLinks?`<div class="ks-col">${kids.map((c,k)=>`<button class="ks-b ks-c on" onclick="ksRemKid(${k})" title="押すと外します"><span class="ks-m">✔</span><span class="t">${seiriLine(c)}</span><span class="ks-x">外す</span></button>`).join('')}</div>
     <div class="ks-row"><input class="ks-in" id="ksQ3" placeholder="次の施策を探す（No・内容・コラムNoなど）" value="${escHtml(KS.q3)}" oninput="ksQuery(3,this.value)">${b(!kids.length&&KS.noNext,'ksNoNext()','まだない')}${b(false,'ksNewCand()','＋ 新しい候補を作る')}</div><div class="ks-col" id="ksRes3"></div>`:'<div class="ks-h">単発のときは答えなくてかまいません。</div>');
   const pill=r=>{const m=r.m==='◎'?['#dcfce7','#166534','達成']:(r.m==='△'?['#fee2e2','#991b1b','未達']:['#e2e8f0','#475569','判定不可']);return `<span class="ks-pill" style="background:${m[0]};color:${m[1]}" title="${escHtml(r.why||'')}">${m[2]}${r.rate!=null?' '+Math.round(r.rate*100)+'%':''}</span>`;};
+  const nK=(s.kpiSets||[]).reduce((n,k,i)=>shKsetHas(k)?i+1:n,0);
+  const addK=nK>=SH_KMARK.length?'':(KS.addK
+    ?`<div class="ks-kform" style="margin-top:8px"><label>指標名 <select id="ksKSel" onchange="ksKSelCh()" style="max-width:240px;padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;font-family:inherit"><option value="">（選んでください）</option>${((DATA.shisakuMasters||{}).kpiItems||[]).filter(v=>v!=='その他').map(v=>`<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('')}<option value="__other__">その他（自由に入力）</option></select></label><input id="ksKNew" style="width:200px;display:none" placeholder="指標名を入力" onkeydown="if(event.key==='Enter')ksApplyAddK()"><span id="ksKNum" style="display:none;gap:10px;align-items:center"><label>目標 <input id="ksKNewGoal" onkeydown="if(event.key==='Enter')ksApplyAddK()"></label><label>実績 <input id="ksKNewAct" onkeydown="if(event.key==='Enter')ksApplyAddK()"></label></span><button class="btn btn-primary btn-sm" onclick="ksApplyAddK()">追加</button><button class="btn btn-ghost btn-sm" onclick="ksAddK()">やめる</button><button class="ks-kedit" id="ksKNumBtn" style="padding:5px 10px" onclick="ksKNumOpen()">目標・実績も入れる</button><span class="ks-h" style="margin:0;flex-basis:100%">${SH_KMARK[nK]} として足します。ふだんは指標名を選ぶだけです。数値を入れたいときだけ「目標・実績も入れる」を押します（あとから「数値を直す」でも入れられます）。</span></div>`
+    :`<div style="margin-top:8px"><button class="ks-kedit" style="padding:6px 12px" onclick="ksAddK()">＋ KPIを足す</button></div>`);
   const q4=q(4,'','成果を見るKPIはどれですか。',sets.length?`<div class="ks-h">いちばん大事な指標を1つ選びます。達成・未達は、目標と実績から自動で出ます。数値が違うときだけ、右の「数値を直す」で直せます。</div><div class="ks-col">${sets.map(x=>{const mk=SH_KMARK[x.i];const row=`<div class="ks-krow"><button class="ks-b ks-c${mainSel===mk?' on':''}" onclick="ksSetMain('${mk}')"><span class="ks-m">${mk}</span><span class="t"><b>${escHtml(x.k.kpi||'（指標名なし）')}</b>　目標 ${escHtml(x.k.goal||'未入力')}　実績 ${escHtml(trunc(x.k.actual||'未入力',40))}</span>${pill(x.r)}</button><button class="ks-kedit" onclick="ksEditK(${x.i})" title="この指標の目標・実績を直します">${KS.editK===x.i?'閉じる':'数値を直す'}</button></div>`;
       if(KS.editK!==x.i)return row;
-      return row+`<div class="ks-kform"><label>目標 <input id="ksKGoal" value="${escHtml(x.k.goal||'')}" onkeydown="if(event.key==='Enter')ksApplyK(${x.i})"></label><label>実績 <input id="ksKAct" value="${escHtml(x.k.actual||'')}" onkeydown="if(event.key==='Enter')ksApplyK(${x.i})"></label><button class="btn btn-primary btn-sm" onclick="ksApplyK(${x.i})">反映</button><button class="btn btn-ghost btn-sm" onclick="ksEditK(${x.i})">やめる</button><span class="ks-h" style="margin:0">率は「12.34%」、数は「120」の形で入れます。空にすると未入力になります。</span></div>`;}).join('')}</div>`:'<div class="ks-h">この施策にはKPIが入っていません。このまま決定できます（KPIは、あとでシートから入れられます）。</div>');
+      return row+`<div class="ks-kform"><label>目標 <input id="ksKGoal" value="${escHtml(x.k.goal||'')}" onkeydown="if(event.key==='Enter')ksApplyK(${x.i})"></label><label>実績 <input id="ksKAct" value="${escHtml(x.k.actual||'')}" onkeydown="if(event.key==='Enter')ksApplyK(${x.i})"></label><button class="btn btn-primary btn-sm" onclick="ksApplyK(${x.i})">反映</button><button class="btn btn-ghost btn-sm" onclick="ksEditK(${x.i})">やめる</button><span class="ks-h" style="margin:0">率は「12.34%」、数は「120」の形で入れます。空にすると未入力になります。</span></div>`;}).join('')}</div>${addK}`:'<div class="ks-h">この施策にはKPIが入っていません。KPI を入れるときは、下の「＋ KPIを足す」から入れます。入れずに、このまま決定することもできます。</div>'+addK);
   body.innerHTML=`<div class="ks-intro">上から順にボタンを押して、最後に「決定して次へ」を押します。迷ったら「あとで」で飛ばせます。決めた内容は自動で保存されます。</div>
     <div class="ks-card"><div class="ks-meta"><b>${escHtml(labelOf(s,SR.biz))}</b>　${escHtml(meta)}${ksDone(s)?`　<span class="ks-pill" style="background:#16a34a;color:#fff">決定済み${s.seiriBy?'（'+escHtml(s.seiriBy)+'）':''}</span>`:''}</div>
     <div class="ks-name">${escHtml(s.naiyo||'（施策内容なし）')}</div>${s.mokuteki?`<div class="ks-meta" style="margin-top:4px">課題・目的：${escHtml(trunc(s.mokuteki,200))}</div>`:''}</div>${q1}${q2}${q3}${q4}`;
