@@ -3164,13 +3164,18 @@ async function syncBarLoad(){
    ①単発か続きものか ②前の施策 ③次の施策 ④成果を見るKPI → 「決定して次へ」。
    終わり方は答えから自動で決める（変えることもできる）。決めるたびに自動で保存する。候補（採否待ち）は対象外。 */
 const KS={open:false,list:[],i:0,bucket:'all',onlyTodo:true,today:0,type:'',noPar:false,noNext:false,main:'',end:'',endManual:false,q2:'',q3:'',res2:[],res3:[],sug:[],kids:[],need:0,save:'',saveAt:''};
-const KS_BUCKETS=[['all','すべて'],['run','進行中・検証中'],['done_act','完了（実績または検証日あり）'],['done_none','完了（実績も検証日もなし）'],['other','その他（未着手・保留・中止など）'],['noact','決定済みで、主KPIの実績が空（中止を除く）']];
+const KS_BUCKETS=[['all','すべて'],['run','進行中・検証中'],['done_act','完了（実績または検証日あり）'],['done_none','完了（実績も検証日もなし）'],['other','その他（未着手・保留・中止など）'],['noact','決定済みで、主KPIの実績が空（KPI不要を除く）'],['nokpi','KPIが入っていない（KPI不要を除く）']];
 const KS_ENDS=['検証待ち','次の施策へ','完了','検証不要'];
-function ksAll(){return seiriRows(SR.biz).filter(s=>s.status!=='候補'&&s.no!=null&&String(s.no).trim()!==''&&(KS.bucket==='all'||(KS.bucket==='noact'?ksNoAct(s):seiriBucket(s)===KS.bucket)));}
+function ksAll(){return seiriRows(SR.biz).filter(s=>s.status!=='候補'&&s.no!=null&&String(s.no).trim()!==''&&(KS.bucket==='all'||(KS_SPECIAL[KS.bucket]?KS_SPECIAL[KS.bucket](s):seiriBucket(s)===KS.bucket)));}
 function ksDone(s){return seiriDone(s)&&!!s.shisakuType;}
-/* 対象「決定済みで、主KPIの実績が空」：決定済み・中止でない・主KPI（空＝①）に指標か目標があり、実績が入っていない */
-function ksNoAct(s){if(!ksDone(s)||(s.status||'').includes('中止'))return false;const k=shKsets(s)[SH_KMARK.indexOf(s.mainKpi||'①')];return !!(k&&shKsetHas(k)&&!k.actual&&!k.actualExtra);}
-function ksTodoOnly(){return KS.onlyTodo&&KS.bucket!=='noact';}
+/* KPI不要（2026-12-28 Maya 決定）：状態が中止、または終わり方が検証不要の施策。KPI が空でもよい施策として、下の2つの対象から外す */
+function ksKpiFuyo(s){return (s.status||'').includes('中止')||s.endKind==='検証不要';}
+/* 対象「決定済みで、主KPIの実績が空」：決定済み・KPI不要でない・主KPI（空＝①）に指標か目標があり、実績が入っていない */
+function ksNoAct(s){if(!ksDone(s)||ksKpiFuyo(s))return false;const k=shKsets(s)[SH_KMARK.indexOf(s.mainKpi||'①')];return !!(k&&shKsetHas(k)&&!k.actual&&!k.actualExtra);}
+/* 対象「KPIが入っていない」：KPI不要でない施策のうち、KPI（指標名・目標・実績）が1つも入っていないもの。決定済みかどうかは問わない */
+function ksNoKpi(s){return !ksKpiFuyo(s)&&!shKsets(s).some(shKsetHas);}
+const KS_SPECIAL={noact:ksNoAct,nokpi:ksNoKpi};
+function ksTodoOnly(){return KS.onlyTodo&&!KS_SPECIAL[KS.bucket];}
 /* 状態が進行中・確認中・検証中の施策に付ける色つきラベル */
 function ksStPill(s){const st=s.status||'';if(!/進行|検証中|確認中/.test(st))return '';return `<span class="ks-pill" style="background:${st.includes('進行')?'#2563eb':'#b45309'};color:#fff">${escHtml(st)}</span>`;}
 function ksLine(r){const p=ksStPill(r);return p?seiriLine(r).replace('</b>','</b>'+p+' '):seiriLine(r);}
@@ -3241,7 +3246,9 @@ function ksHelp(){
   <h5>色つきのラベル</h5>
   <div>状態が「進行中」の施策には青色、「確認中」「検証中」の施策にはオレンジ色のラベルが付きます。決定済みの施策には緑色の「決定済み」が付きます。</div>
   <h5>実績が入っていない施策だけを見る</h5>
-  <div>上の「対象」で「決定済みで、主KPIの実績が空（中止を除く）」を選ぶと、決定済みの施策のうち、成果を見るKPI（主KPI）の実績が入っていないものだけが出ます。</div>
+  <div>上の「対象」で「決定済みで、主KPIの実績が空（KPI不要を除く）」を選ぶと、決定済みの施策のうち、成果を見るKPI（主KPI）の実績が入っていないものだけが出ます。「KPIが入っていない（KPI不要を除く）」を選ぶと、KPI が1つも入っていない施策だけが出ます。</div>
+  <h5>KPI不要</h5>
+  <div>状態が「中止」の施策と、終わり方が「検証不要」の施策は、KPI が空でもよい施策（KPI不要）として灰色のラベルが付き、上の2つの対象には出ません。</div>
   <h5>候補（採否待ち）</h5>
   <div>まだ採用していない候補は、この画面には出ません（「🔗 PDCA整理」で元施策を選びます）。</div>`;
   el.style.display=on?'block':'none';
@@ -3372,9 +3379,9 @@ function ksRender(){
   let by='';try{by=localStorage.getItem('smAdoptBy')||'';}catch(e){}
   top.innerHTML=`<label>事業 <select onchange="ksSetBiz(this.value)">${BIZ4.map(b=>`<option${b===SR.biz?' selected':''}>${b}</option>`).join('')}</select></label>
     <label>対象 <select onchange="KS.bucket=this.value;ksBuild();ksRender()">${KS_BUCKETS.map(([k,l])=>`<option value="${k}"${k===KS.bucket?' selected':''}>${l}</option>`).join('')}</select></label>
-    ${KS.bucket==='noact'?'':`<label><input type="checkbox" ${KS.onlyTodo?'checked':''} onchange="KS.onlyTodo=this.checked;ksBuild();ksRender()"> まだ決めていない施策だけ</label>`}
+    ${KS_SPECIAL[KS.bucket]?'':`<label><input type="checkbox" ${KS.onlyTodo?'checked':''} onchange="KS.onlyTodo=this.checked;ksBuild();ksRender()"> まだ決めていない施策だけ</label>`}
     <span>担当 <b>${escHtml(by||'（未入力）')}</b> <a href="#" onclick="ksName(true);ksRender();return false">変更</a></span>
-    ${KS.bucket==='noact'?`<span>該当 <b>${all.length}</b>件（実績は質問4の「数値を直す」で入れられます）</span>`:`<span>決定済み <b>${dn}</b>／${all.length}件　今日 <b>${KS.today}</b>件</span><div class="sr-bar" title="進み具合"><i style="width:${pct}%"></i></div>`}`;
+    ${KS_SPECIAL[KS.bucket]?`<span>該当 <b>${all.length}</b>件（${KS.bucket==='noact'?'実績は質問4の「数値を直す」で入れられます':'KPI は質問4の「＋ KPIを足す」で入れられます'}）</span>`:`<span>決定済み <b>${dn}</b>／${all.length}件　今日 <b>${KS.today}</b>件</span><div class="sr-bar" title="進み具合"><i style="width:${pct}%"></i></div>`}`;
   const s=ksCur();
   if(!s){body.innerHTML='<div class="empty">対象の施策はありません。「まだ決めていない施策だけ」を外すか、事業・対象を変えてください。</div>';ksRenderFoot();return;}
   const par=seiriParents(s,SR.biz),kids=seiriChildren(s,SR.biz);KS.kids=kids;
@@ -3404,9 +3411,9 @@ function ksRender(){
     :`<div style="margin-top:8px"><button class="ks-kedit" style="padding:6px 12px" onclick="ksAddK()">＋ KPIを足す</button></div>`);
   const q4=q(4,'','成果を見るKPIはどれですか。',sets.length?`<div class="ks-h">いちばん大事な指標を1つ選びます。達成・未達は、目標と実績から自動で出ます。数値が違うときだけ、右の「数値を直す」で直せます。</div><div class="ks-col">${sets.map(x=>{const mk=SH_KMARK[x.i];const row=`<div class="ks-krow"><button class="ks-b ks-c${mainSel===mk?' on':''}" onclick="ksSetMain('${mk}')"><span class="ks-m">${mk}</span><span class="t"><b>${escHtml(x.k.kpi||'（指標名なし）')}</b>　目標 ${escHtml(x.k.goal||'未入力')}　実績 ${escHtml(trunc(x.k.actual||'未入力',40))}</span>${pill(x.r)}</button><button class="ks-kedit" onclick="ksEditK(${x.i})" title="この指標の目標・実績を直します">${KS.editK===x.i?'閉じる':'数値を直す'}</button></div>`;
       if(KS.editK!==x.i)return row;
-      return row+`<div class="ks-kform"><label>目標 <input id="ksKGoal" value="${escHtml(x.k.goal||'')}" onkeydown="if(event.key==='Enter')ksApplyK(${x.i})"></label><label>実績 <input id="ksKAct" value="${escHtml(x.k.actual||'')}" onkeydown="if(event.key==='Enter')ksApplyK(${x.i})"></label><button class="btn btn-primary btn-sm" onclick="ksApplyK(${x.i})">反映</button><button class="btn btn-ghost btn-sm" onclick="ksEditK(${x.i})">やめる</button><span class="ks-h" style="margin:0">率は「12.34%」、数は「120」の形で入れます。空にすると未入力になります。</span></div>`;}).join('')}</div>${addK}`:'<div class="ks-h">この施策にはKPIが入っていません。KPI を入れるときは、下の「＋ KPIを足す」から入れます。入れずに、このまま決定することもできます。</div>'+addK);
+      return row+`<div class="ks-kform"><label>目標 <input id="ksKGoal" value="${escHtml(x.k.goal||'')}" onkeydown="if(event.key==='Enter')ksApplyK(${x.i})"></label><label>実績 <input id="ksKAct" value="${escHtml(x.k.actual||'')}" onkeydown="if(event.key==='Enter')ksApplyK(${x.i})"></label><button class="btn btn-primary btn-sm" onclick="ksApplyK(${x.i})">反映</button><button class="btn btn-ghost btn-sm" onclick="ksEditK(${x.i})">やめる</button><span class="ks-h" style="margin:0">率は「12.34%」、数は「120」の形で入れます。空にすると未入力になります。</span></div>`;}).join('')}</div>${addK}`:'<div class="ks-h">'+(ksKpiFuyo(s)?'この施策は KPI不要です（中止、または検証不要）。KPI は入れなくてかまいません。':'')+'この施策にはKPIが入っていません。KPI を入れるときは、下の「＋ KPIを足す」から入れます。入れずに、このまま決定することもできます。</div>'+addK);
   body.innerHTML=`<div class="ks-intro">上から順にボタンを押して、最後に「決定して次へ」を押します。迷ったら「あとで」で飛ばせます。決めた内容は自動で保存されます。</div>
-    <div class="ks-card"><div class="ks-meta"><b>${escHtml(labelOf(s,SR.biz))}</b>　${escHtml(meta)}${ksStPill(s)?'　'+ksStPill(s):''}${ksDone(s)?`　<span class="ks-pill" style="background:#16a34a;color:#fff">決定済み${s.seiriBy?'（'+escHtml(s.seiriBy)+'）':''}</span>`:''}</div>
+    <div class="ks-card"><div class="ks-meta"><b>${escHtml(labelOf(s,SR.biz))}</b>　${escHtml(meta)}${ksStPill(s)?'　'+ksStPill(s):''}${ksKpiFuyo(s)?'　<span class="ks-pill" style="background:#e2e8f0;color:#475569" title="状態が中止、または終わり方が検証不要の施策です。KPI が空でもかまいません">KPI不要</span>':''}${ksDone(s)?`　<span class="ks-pill" style="background:#16a34a;color:#fff">決定済み${s.seiriBy?'（'+escHtml(s.seiriBy)+'）':''}</span>`:''}</div>
     <div class="ks-name">${escHtml(s.naiyo||'（施策内容なし）')}</div>${s.mokuteki?`<div class="ks-meta" style="margin-top:4px">課題・目的：${escHtml(trunc(s.mokuteki,200))}</div>`:''}</div>${q1}${q2}${q3}${q4}`;
   if(KS.q2)ksQuery(2,KS.q2);
   if(KS.q3)ksQuery(3,KS.q3);
